@@ -1074,7 +1074,10 @@ textarea { width: 100%; padding: 8px 10px; border: var(--linea) solid var(--bord
 .scelta-stile { display: grid; gap: 6px; }
 
 /* Messaggio con un pulsante */
-.avviso.con-comando { pointer-events: auto; display: flex; align-items: center; gap: 12px; }
+/* Il messaggio con un pulsante prende i clic solo mentre si vede: nascosto (trasparente) resta al suo posto
+   e coprirebbe ciò che c'è sotto, per esempio «+ Pagina». */
+.avviso.con-comando { display: flex; align-items: center; gap: 12px; }
+.avviso.con-comando.visibile { pointer-events: auto; }
 .avviso .btn { min-height: 32px; background: var(--app); color: var(--testo); border-color: var(--app); }
 /* I miei font */
 .elenco-miei-font { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
@@ -1638,7 +1641,7 @@ html:not(.modo-semplice) .solo-semplice { display: none !important; }
   'use strict';
   const V = (window.Vignetta = window.Vignetta || {});
 
-  V.versione = '2.0';
+  V.versione = '2.0.1';
   V.dati = V.dati || {};
   V.lingua = 'it';
 
@@ -1778,7 +1781,7 @@ Vignetta.dati.testi.it = {
     titolo: 'Informazioni su Vignetta',
     apri: 'Informazioni su Vignetta',
     piede: '© 2026 Roberto Lanza',
-    versione: 'Versione 2.0',
+    versione: 'Versione 2.0.1',
     autore: 'Vignetta è un progetto di Roberto Lanza, pensato per chi ha una storia da raccontare e le immagini per farlo. Possono essere foto, disegni fatti a mano o lavori creati con altri programmi: l’app non disegna, ma aiuta a montarli in pagina come un vero fumetto, con balloon, didascalie e il copione accanto.',
     licenza: 'Il codice e i disegni dell’app sono distribuiti con la licenza PolyForm Noncommercial 1.0.0. Si possono usare gratis per scopi non commerciali (uso personale, studio, scuole, enti di beneficenza, ricerca e pubblica amministrazione), copiare, modificare e condividere, conservando la licenza e l’avviso di copyright. Per un uso commerciale serve un accordo con l’autore. Il nome «Vignetta - Officina del Fumetto» e il logo restano riservati all’autore, e chi distribuisce una versione modificata deve darle un nome e un logo diversi.',
     privacy: 'Vignetta funziona senza internet e non invia nulla a nessuno. Non ci sono account né servizi esterni, e i fumetti restano nel tuo computer, nel browser o nei file .vgn che salvi tu.',
