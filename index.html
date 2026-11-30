@@ -1115,7 +1115,7 @@ textarea { width: 100%; padding: 8px 10px; border: var(--linea) solid var(--bord
   transition: left .2s, top .2s, width .2s, height .2s;
 }
 .tour-nuvola {
-  position: fixed; z-index: 72; width: min(340px, calc(100vw - 16px)); padding: 16px 18px 14px;
+  position: fixed; z-index: 72; width: min(340px, calc((100vw - 16px) / var(--scala-testo))); padding: 16px 18px 14px;
   background: var(--superficie); color: var(--testo); border: 2px solid var(--testo); border-radius: 18px;
   box-shadow: var(--ombra-pannello); zoom: var(--scala-testo);
 }
@@ -1641,7 +1641,7 @@ html:not(.modo-semplice) .solo-semplice { display: none !important; }
   'use strict';
   const V = (window.Vignetta = window.Vignetta || {});
 
-  V.versione = '2.0.1';
+  V.versione = '2.0.2';
   V.dati = V.dati || {};
   V.lingua = 'it';
 
@@ -1781,7 +1781,7 @@ Vignetta.dati.testi.it = {
     titolo: 'Informazioni su Vignetta',
     apri: 'Informazioni su Vignetta',
     piede: '© 2026 Roberto Lanza',
-    versione: 'Versione 2.0.1',
+    versione: 'Versione 2.0.2',
     autore: 'Vignetta è un progetto di Roberto Lanza, pensato per chi ha una storia da raccontare e le immagini per farlo. Possono essere foto, disegni fatti a mano o lavori creati con altri programmi: l’app non disegna, ma aiuta a montarli in pagina come un vero fumetto, con balloon, didascalie e il copione accanto.',
     licenza: 'Il codice e i disegni dell’app sono distribuiti con la licenza PolyForm Noncommercial 1.0.0. Si possono usare gratis per scopi non commerciali (uso personale, studio, scuole, enti di beneficenza, ricerca e pubblica amministrazione), copiare, modificare e condividere, conservando la licenza e l’avviso di copyright. Per un uso commerciale serve un accordo con l’autore. Il nome «Vignetta - Officina del Fumetto» e il logo restano riservati all’autore, e chi distribuisce una versione modificata deve darle un nome e un logo diversi.',
     privacy: 'Vignetta funziona senza internet e non invia nulla a nessuno. Non ci sono account né servizi esterni, e i fumetti restano nel tuo computer, nel browser o nei file .vgn che salvi tu.',
@@ -14680,8 +14680,14 @@ Vignetta.dati.modoSemplice = {
     }
     Object.assign(tour.faro.style, { left: r.left + 'px', top: r.top + 'px', width: r.right - r.left + 'px', height: r.bottom - r.top + 'px' });
     const n = tour.nuvola;
-    n.style.left = n.style.top = '0px';
-    const nl = n.offsetWidth, na = n.offsetHeight;
+    // Con il testo ingrandito (Impostazioni) la nuvoletta ha uno «zoom»: i browser recenti ingrandiscono anche
+    // la sua posizione. Si misura di quanto (spostandola di 100 pixel) e si divide, così resta nello schermo.
+    n.style.top = '0px';
+    n.style.left = '100px';
+    const fattore = (n.getBoundingClientRect().left / 100) || 1;
+    n.style.left = '0px';
+    const misura = n.getBoundingClientRect();
+    const nl = misura.width, na = misura.height;
     const posti = [
       { lato: 'sotto', x: (r.left + r.right) / 2 - nl / 2, y: r.bottom + 14, ok: H - r.bottom - 14 >= na + margine },
       { lato: 'sopra', x: (r.left + r.right) / 2 - nl / 2, y: r.top - 14 - na, ok: r.top - 14 >= na + margine },
@@ -14692,11 +14698,12 @@ Vignetta.dati.modoSemplice = {
     const dentro = { lato: 'dentro', x: (r.left + r.right) / 2 - nl / 2, y: r.bottom - na - 16, ok: true };
     const scelto = posti.find((p) => p.ok) || dentro;
     n.dataset.lato = scelto.lato;
-    n.style.left = Math.round(V.limita(scelto.x, margine, W - nl - margine)) + 'px';
-    n.style.top = Math.round(V.limita(scelto.y, margine, H - na - margine)) + 'px';
-    // La punta della nuvoletta guarda la zona.
-    const cx = V.limita((r.left + r.right) / 2 - parseFloat(n.style.left), 20, nl - 20);
-    n.style.setProperty('--punta-x', cx + 'px');
+    const x = V.limita(scelto.x, margine, W - nl - margine), y = V.limita(scelto.y, margine, H - na - margine);
+    n.style.left = Math.round(x / fattore) + 'px';
+    n.style.top = Math.round(y / fattore) + 'px';
+    // La punta della nuvoletta guarda la zona (misura dentro la nuvoletta, quindi anche lei divisa).
+    const cx = V.limita((r.left + r.right) / 2 - x, 20, nl - 20);
+    n.style.setProperty('--punta-x', cx / fattore + 'px');
   }
 
   // Parte da solo la prima volta, quando la schermata iniziale si chiude su un fumetto aperto.
