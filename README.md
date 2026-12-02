@@ -14,6 +14,10 @@ Dalla versione 2.0 si può scegliere fra due modalità: **Semplice**, con pochi 
 (formato, modello, foto, balloon, PDF), e **Completa**, con tutti gli strumenti. Il fumetto è lo
 stesso nelle due modalità.
 
+Con la versione 2.1 le vignette diventano più libere: si spostano con la foto e i balloon che hanno
+dentro, si staccano dalla griglia, si sovrappongono, si scelgono in tante insieme e si tagliano,
+copiano e incollano anche da una pagina all'altra.
+
 ## Come si usa
 
 **Online:** apri [raefsky.github.io/vignetta](https://raefsky.github.io/vignetta/).

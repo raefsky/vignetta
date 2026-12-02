@@ -874,6 +874,7 @@ input[type="color"]::-moz-color-swatch { border: 0; border-radius: 4px; }
 
 .testo-fumetto { pointer-events: none; user-select: none; }
 .contorno-multiplo { fill: none; stroke: var(--accento); stroke-width: 1.2px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.contorno-vignetta-multipla { stroke-width: 2.5px; stroke-dasharray: 6 4; }
 .contorno-gruppo-aperto { fill: none; stroke: var(--testo-tenue); stroke-width: 1.2px; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; pointer-events: none; }
 .rettangolo-selezione {
   position: fixed; z-index: 25; pointer-events: none;
@@ -1400,6 +1401,26 @@ html:not(.modo-semplice) .solo-semplice { display: none !important; }
 .iniziale-passi { display: grid; gap: 18px; }
 .iniziale-passi[hidden] { display: none; }
 
+/* La × per eliminare la pagina aperta, sulla sua miniatura (2.1). Il primo tocco chiede conferma. */
+.voce-pagina { position: relative; flex: none; display: flex; } /* flex: nessuna riga di testo, la fascia resta alta come prima */
+.btn.miniatura-elimina {
+  position: absolute; top: -8px; right: -8px; z-index: 2; width: 22px; min-width: 22px; height: 22px; min-height: 22px;
+  padding: 0; border-radius: 11px; border: var(--linea) solid var(--bordo-controllo); background: var(--superficie);
+  color: var(--testo-tenue); box-shadow: 0 1px 2px var(--ombra-tinta); justify-content: center;
+}
+.btn.miniatura-elimina .icona { width: 13px; height: 13px; }
+.btn.miniatura-elimina:hover:not(:disabled) { color: var(--pericolo); border-color: var(--pericolo); }
+.btn.miniatura-elimina.conferma { width: auto; padding: 0 8px 0 4px; gap: 3px; color: var(--pericolo); border-color: var(--pericolo); }
+.miniatura-elimina-testo { font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+/* Col dito la × ha la sua zona di 44 pixel: il disegno resta piccolo, la presa no. */
+.modo-tocco .btn.miniatura-elimina { width: 30px; min-width: 30px; height: 30px; min-height: 30px; top: -12px; right: -12px; border-radius: 15px; }
+.modo-tocco .btn.miniatura-elimina::after { content: ""; position: absolute; inset: -7px; }
+.modo-tocco .btn.miniatura-elimina.conferma { width: auto; }
+.modo-tocco .elenco-pagine { padding-top: 14px; }
+
+/* Modifica della foto dentro la vignetta (2.1): un contorno tratteggiato del colore di accento. */
+.contorno-modifica-foto { fill: none; stroke: var(--accento); stroke-width: 2px; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+
 </style>
 </head>
 <body>
@@ -1641,7 +1662,7 @@ html:not(.modo-semplice) .solo-semplice { display: none !important; }
   'use strict';
   const V = (window.Vignetta = window.Vignetta || {});
 
-  V.versione = '2.0.2';
+  V.versione = '2.1';
   V.dati = V.dati || {};
   V.lingua = 'it';
 
@@ -1684,10 +1705,11 @@ html:not(.modo-semplice) .solo-semplice { display: none !important; }
   // Il progetto è l'unica fonte dei dati: tavola, pannelli e (più avanti) copione ne sono viste.
   // La selezione non fa parte del progetto e non entra nella cronologia di annulla e ripeti.
   //   selezione: un solo elemento (vignetta o elemento libero), oppure null
-  //   multipla: più elementi liberi selezionati insieme (allora selezione è null)
+  //   multipla: più elementi liberi e vignette selezionati insieme (allora selezione è null)
   //   gruppoAperto: il gruppo in cui si è entrati con un doppio clic, per modificarne un elemento
   //   aggiungiAllaSelezione: modalità per il tocco, in cui ogni tocco aggiunge o toglie dalla selezione
-  V.stato = { progetto: null, paginaCorrente: 0, selezione: null, multipla: [], gruppoAperto: null, aggiungiAllaSelezione: false, modoAngoli: 'ridimensiona' };
+  //   modificaFoto: la vignetta di cui si sta spostando la foto dentro la cornice (doppio clic), oppure null
+  V.stato = { progetto: null, paginaCorrente: 0, selezione: null, multipla: [], gruppoAperto: null, aggiungiAllaSelezione: false, modoAngoli: 'ridimensiona', modificaFoto: null };
 
   V.paginaAttiva = () => V.stato.progetto.pagine[V.stato.paginaCorrente];
 
@@ -1729,6 +1751,12 @@ html:not(.modo-semplice) .solo-semplice { display: none !important; }
     V.annuncia('selezione', null);
   };
 
+  // Ciò che è selezionato ora, come elenco di id (vignette ed elementi): serve per aggiungere o togliere.
+  V.selezioneAttuale = function () {
+    if (V.stato.multipla.length) return V.stato.multipla.slice();
+    return V.stato.selezione ? [V.stato.selezione] : [];
+  };
+
   // L'elemento libero selezionato (anche dentro un gruppo), oppure null.
   V.elementoSelezionato = function (progetto) {
     const id = V.stato.selezione;
@@ -1750,7 +1778,8 @@ html:not(.modo-semplice) .solo-semplice { display: none !important; }
       V.stato.selezione = null;
       cambiata = true;
     }
-    const restanti = V.stato.multipla.filter((x) => V.trovaElemento(pagina, x));
+    // Nella selezione multipla possono esserci anche vignette.
+    const restanti = V.stato.multipla.filter((x) => V.trovaElemento(pagina, x) || pagina.vignette.some((v) => v.id === x));
     if (restanti.length !== V.stato.multipla.length) {
       V.stato.multipla = restanti.length > 1 ? restanti : [];
       if (restanti.length === 1) V.stato.selezione = restanti[0];
@@ -1781,7 +1810,7 @@ Vignetta.dati.testi.it = {
     titolo: 'Informazioni su Vignetta',
     apri: 'Informazioni su Vignetta',
     piede: '© 2026 Roberto Lanza',
-    versione: 'Versione 2.0.2',
+    versione: 'Versione 2.1',
     autore: 'Vignetta è un progetto di Roberto Lanza, pensato per chi ha una storia da raccontare e le immagini per farlo. Possono essere foto, disegni fatti a mano o lavori creati con altri programmi: l’app non disegna, ma aiuta a montarli in pagina come un vero fumetto, con balloon, didascalie e il copione accanto.',
     licenza: 'Il codice e i disegni dell’app sono distribuiti con la licenza PolyForm Noncommercial 1.0.0. Si possono usare gratis per scopi non commerciali (uso personale, studio, scuole, enti di beneficenza, ricerca e pubblica amministrazione), copiare, modificare e condividere, conservando la licenza e l’avviso di copyright. Per un uso commerciale serve un accordo con l’autore. Il nome «Vignetta - Officina del Fumetto» e il logo restano riservati all’autore, e chi distribuisce una versione modificata deve darle un nome e un logo diversi.',
     privacy: 'Vignetta funziona senza internet e non invia nulla a nessuno. Non ci sono account né servizi esterni, e i fumetti restano nel tuo computer, nel browser o nei file .vgn che salvi tu.',
@@ -1810,8 +1839,11 @@ Vignetta.dati.testi.it = {
     spostaIncastonata: 'sposta la vignetta incastonata',
     raddrizza: 'raddrizza le vignette',
     raddrizzaUna: 'raddrizza la vignetta',
-    duplica: 'duplica la vignetta',
+    duplicaVignetta: 'duplica la vignetta',
+    taglia: 'taglia',
+    incolla: 'incolla',
     stacca: 'stacca la vignetta dalla griglia',
+    livelloVignetta: 'cambia il livello della vignetta',
     deformaAngolo: 'inclina un angolo della vignetta',
     ruotaVignetta: 'ruota la vignetta',
     nuovoPersonaggio: 'aggiungi un personaggio',
@@ -1871,8 +1903,8 @@ Vignetta.dati.testi.it = {
     allineamentoTesto: 'allinea il testo',
     adattaBalloon: 'adatta il balloon al testo',
     fondoEffetto: 'cambia il fondo dell’effetto',
-    spostaSelezione: 'sposta gli elementi selezionati',
-    eliminaSelezione: 'elimina gli elementi selezionati',
+    spostaSelezione: 'sposta la selezione',
+    eliminaSelezione: 'elimina la selezione',
     allineaSelezione: 'allinea gli elementi selezionati',
     raggruppa: 'raggruppa',
     separa: 'separa il gruppo',
@@ -2182,6 +2214,10 @@ Vignetta.dati.testi.it = {
     paginaDi: 'Pagina {n} di {totale}',
     duplica: 'Duplica pagina',
     elimina: 'Elimina pagina',
+    eliminaN: 'Elimina la pagina {n}',
+    eliminaConferma: 'Eliminare?',
+    eliminaConfermaAiuto: 'Tocca di nuovo per eliminare la pagina {n}',
+    eliminata: 'Pagina {n} eliminata.',
     spostaPrima: 'Sposta la pagina prima',
     spostaDopo: 'Sposta la pagina dopo',
     aiutoSposta: 'Oppure trascina le miniature in basso.',
@@ -2201,7 +2237,7 @@ Vignetta.dati.testi.it = {
     sfondoImmagineErrore: 'Questo file non si riesce a leggere come immagine.',
     vignette: 'Vignette',
     aggiungiVignetta: 'Aggiungi una vignetta',
-    aggiungiVignettaAiuto: 'Mette un riquadro libero al centro della pagina, anche se la pagina è vuota. Lo sposti trascinando la barretta in alto e lo ridimensioni dagli angoli.',
+    aggiungiVignettaAiuto: 'Mette un riquadro libero al centro della pagina, anche se la pagina è vuota. Lo sposti trascinandolo, con la foto e i balloon dentro, e lo ridimensioni dagli angoli.',
     tutteLePagine: 'Tutte le pagine',
     formato: 'Formato',
     orientamento: 'Orientamento',
@@ -2234,18 +2270,38 @@ Vignetta.dati.testi.it = {
     scollega: 'Scollega',
     aiuto: 'Due battute dello stesso personaggio, separate da una pausa, unite da un ponte. Si spostano e si scrivono uno per uno.',
   },
+  appunti: {
+    titolo: 'Taglia, copia, incolla',
+    taglia: 'Taglia',
+    copia: 'Copia',
+    incolla: 'Incolla',
+    aiuto: 'Incolla anche su un’altra pagina: le vignette arrivano con la foto e i balloon che hanno dentro. Anche con Cmd o Ctrl + X, C e V.',
+    aiutoTocco: 'Incolla anche su un’altra pagina: le vignette arrivano con la foto e i balloon che hanno dentro.',
+    aiutoPagina: 'Mette qui ciò che hai copiato o tagliato.',
+    copiato: 'Copiato: {cosa}. Vai sulla pagina che vuoi e scegli Incolla.',
+    tagliato: 'Tagliato: {cosa}. Vai sulla pagina che vuoi e scegli Incolla.',
+    eCongiunzione: '{a} e {b}',
+  },
   gruppi: {
     raggruppa: 'Raggruppa',
     separa: 'Separa',
     titoloGruppo: 'Gruppo di {n} elementi',
     titoloMultipla: '{n} elementi selezionati',
+    titoloMultiplaVignette: '{n} vignette selezionate',
+    titoloMultiplaMista: '{v} e {e} selezionati',
+    unaVignetta: 'Una vignetta',
+    nVignette: '{n} vignette',
+    unElemento: 'un elemento',
+    nElementi: '{n} elementi',
+    aiutoMultiplaVignette: 'Trascina una delle cose selezionate per spostarle tutte insieme: le vignette della griglia si staccano e il loro posto resta vuoto. Maiusc+clic aggiunge o toglie; trascinando su una zona vuota si selezionano con un rettangolo.',
+    aiutoMultiplaVignetteTocco: 'Trascina una delle cose selezionate per spostarle tutte insieme: le vignette della griglia si staccano e il loro posto resta vuoto. Con «Seleziona più» ogni tocco aggiunge o toglie.',
     aiutoGruppo: 'Il gruppo si sposta, si ingrandisce e si ruota tutto insieme. Doppio clic su un elemento per modificarlo da solo. Cmd o Ctrl + Maiusc + G separa.',
     aiutoRaggruppa: 'Lega gli elementi in un gruppo che si muove come un pezzo unico. Anche con Cmd o Ctrl + G.',
     aiutoMultipla: 'Trascina uno degli elementi per spostarli tutti. Maiusc+clic aggiunge o toglie un elemento; trascinando su una zona vuota del tavolo si selezionano con un rettangolo.',
     allineaTra: 'Allinea tra loro',
     eliminaSelezione: 'Elimina selezionati',
     eliminaGruppo: 'Elimina gruppo',
-    selezionaPiu: 'Seleziona più elementi: ogni tocco aggiunge o toglie',
+    selezionaPiu: 'Seleziona più vignette o elementi: ogni tocco aggiunge o toglie',
     selezionaPiuBreve: 'Seleziona più',
     nonNelloStessoGruppo: 'Si possono raggruppare solo elementi che stanno nello stesso gruppo o tutti fuori dai gruppi.',
   },
@@ -2356,6 +2412,7 @@ Vignetta.dati.testi.it = {
     lasciaSuVignetta: 'Lascia la foto sopra una vignetta.',
   },
   avvisi: {
+    vignettaStaccata: 'Vignetta staccata dalla griglia: ora si sposta libera. Il suo posto resta vuoto.',
     annullato: 'Annullato: {cosa}',
     ripetuto: 'Ripetuto: {cosa}',
   },
@@ -2723,8 +2780,8 @@ Vignetta.dati.testi.it = {
     marginiPerLato: 'I margini sono diversi lato per lato: si regolano nel pannello della pagina, che si apre toccando un punto vuoto del foglio.',
     raddrizza: 'Raddrizza tutte le vignette',
     incastona: 'Aggiungi una vignetta incastonata',
-    incastonaAiuto: 'Una vignetta piccola sopra questa, per un dettaglio. Si sposta trascinando la barretta in alto e si ridimensiona dagli angoli.',
-    incastonataNota: 'Questa vignetta è libera: sta sopra le altre e si sposta trascinando la barretta in alto. Mentre la sposti si aggancia ai margini e alle altre vignette; tieni premuto Alt per muoverla senza agganci.',
+    incastonaAiuto: 'Una vignetta piccola sopra questa, per un dettaglio. Si sposta trascinandola e si ridimensiona dagli angoli.',
+    incastonataNota: 'Questa vignetta è libera: sta sopra la griglia e si sposta trascinandola, con la foto e i balloon che stanno dentro. Per sistemare la foto fai doppio clic. Mentre la sposti si aggancia ai margini e alle altre vignette; tieni premuto Alt per muoverla senza agganci.',
     trascinandoAngoli: 'Trascinando gli angoli',
     modoRidimensiona: 'Ridimensiona',
     modoInclina: 'Sposta gli angoli',
@@ -2732,8 +2789,8 @@ Vignetta.dati.testi.it = {
     raddrizzaUna: 'Raddrizza',
     duplica: 'Duplica',
     stacca: 'Stacca dalla griglia',
-    staccaAiuto: 'Per spostarla, inclinarla o ruotarla liberamente sulla tavola.',
-    staccaConferma: 'La vignetta diventa libera: potrai spostarla, inclinarla e ruotarla, ma non seguirà più gli spazi della griglia. Il suo posto resta vuoto e le vignette vicine non cambiano. Puoi sempre tornare indietro con Annulla.\n\nVuoi staccarla?',
+    staccaAiuto: 'Per spostarla, inclinarla o ruotarla liberamente sulla tavola. Si stacca anche trascinandola.',
+    livelliVignettaAiuto: 'Le vignette libere possono stare una sopra l’altra. I balloon restano sempre sopra tutte le vignette.',
     dividi: 'Dividi',
     dueColonne: 'Due colonne',
     dueRighe: 'Due righe',
@@ -2749,7 +2806,7 @@ Vignetta.dati.testi.it = {
     immagine: 'Immagine',
     inserisciImmagine: 'Inserisci immagine…',
     aiutoImmagine: 'Oppure trascina una o più foto dal computer sopra la vignetta.',
-    aiutoSpostaImmagine: 'Trascina dentro la vignetta per spostare la foto, usa la rotellina o il pizzico per ingrandirla.',
+    aiutoSpostaImmagine: 'Per spostare la foto dentro la vignetta fai doppio clic sulla vignetta, o usa «Sposta e ingrandisci la foto»; la rotellina o il cursore Zoom la ingrandiscono.',
     infoImmagine: '{l} × {a} px',
     zoom: 'Zoom',
     rotazione: 'Rotazione',
@@ -2758,6 +2815,8 @@ Vignetta.dati.testi.it = {
     adatta: 'Adatta',
     riempi: 'Riempi',
     intera: 'Intera',
+    modificaFoto: 'Sposta e ingrandisci la foto',
+    modificaFotoFine: 'Fine',
     sostituisci: 'Sostituisci…',
     togliImmagine: 'Togli immagine',
     percento: '{n}%',
@@ -2810,7 +2869,6 @@ Vignetta.dati.testi.it = {
     inPrimoPianoBreve: 'In primo piano',
     blocca: 'Blocca',
     sblocca: 'Sblocca',
-    duplica: 'Duplica',
     allinea: 'Allinea',
     allineaSx: 'Allinea a sinistra',
     allineaCx: 'Centra in orizzontale',
@@ -2966,6 +3024,8 @@ Vignetta.dati.testi.it = {
     centro: 'centro',
   },
   tavola: {
+    modificaFotoAiuto: 'Trascina la foto per spostarla dentro la vignetta; con la rotellina o il cursore Zoom la ingrandisci. Doppio clic per finire.',
+    modificaFotoAiutoTocco: 'Trascina la foto per spostarla dentro la vignetta; con il cursore Zoom nel pannello la ingrandisci. Doppio tocco per finire.',
     etichetta: 'Tavola, pagina {n}',
     scena: 'Scena {n}',
     notaVuota: 'Scrivi la nota nel pannello a destra',
@@ -3591,6 +3651,8 @@ Vignetta.dati.modoSemplice = {
     'balloon-tipo', 'balloon-testo', 'balloon-coda', 'balloon-colori',
     // Proprietà degli elementi fatti in Completa (effetti, forme, gruppi, immagini libere): solo livelli ed elimina
     'elemento-livelli', 'elemento-elimina',
+    // Taglia, copia e incolla: per vignette, elementi, selezione multipla e (solo Incolla) la pagina
+    'appunti',
     // Impostazioni
     'imp-modalita', 'imp-aspetto',
   ],
@@ -3656,6 +3718,9 @@ Vignetta.dati.modoSemplice = {
     lucchetto: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
     'lucchetto-aperto': 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 6.8-1.2',
     duplica: 'M8 8h11v11H8zM5 16V5h11',
+    taglia: 'M9 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM20 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM8.2 15.6 17.5 4M15.8 15.6 6.5 4',
+    copia: 'M9.5 9.5h10v10h-10zM14.5 9.5v-5h-10v10h5',
+    incolla: 'M9 4.5H6v15.5h12V4.5h-3M9 3h6v3H9zM9 11h6M9 15h4',
     'allinea-sx': 'M4 4v16M8 7h10v4H8zM8 13h6v4H8z',
     'allinea-cx': 'M12 4v16M6 7h12v4H6zM8 13h8v4H8z',
     'allinea-dx': 'M20 4v16M6 7h10v4H6zM10 13h6v4h-6z',
@@ -4778,8 +4843,34 @@ Vignetta.dati.modoSemplice = {
 
   // Le vignette incastonate stanno sopra le altre e non partecipano a giunti, lati e unioni.
   const normali = (vignette) => vignette.filter((v) => !v.incastonata);
-  // Le vignette in ordine di "chi sta sopra": prima le incastonate, poi le altre.
-  const dallAlto = (vignette) => vignette.filter((v) => v.incastonata).reverse().concat(normali(vignette));
+  // Le vignette libere e incastonate stanno sopra la griglia, fra loro nell'ordine dei livelli (2.1): il campo
+  // facoltativo «livello» (più alto = più sopra); senza, conta l'ordine dell'elenco, come nei file vecchi.
+  const libere = (vignette) => vignette.map((v, i) => [v, i]).filter(([v]) => v.incastonata)
+    .sort((a, b) => ((a[0].livello || 0) - (b[0].livello || 0)) || a[1] - b[1]).map(([v]) => v);
+  // In ordine di disegno: prima la griglia, poi le libere dal basso verso l'alto.
+  const inOrdineDiDisegno = (vignette) => normali(vignette).concat(libere(vignette));
+  // Le vignette in ordine di "chi sta sopra": prima le libere dall'alto, poi le altre.
+  const dallAlto = (vignette) => libere(vignette).reverse().concat(normali(vignette));
+
+  // Mette una vignetta libera sopra tutte le altre libere.
+  function inCima(vignette, v) {
+    const altre = libere(vignette).filter((w) => w !== v);
+    v.livello = altre.reduce((m, w) => Math.max(m, w.livello || 0), 0) + 1;
+  }
+
+  // Porta avanti, indietro, in primo piano o in fondo una vignetta libera fra le libere; poi i livelli
+  // si rinumerano 1, 2, 3… così restano piccoli e in ordine.
+  function spostaLivello(vignette, v, modo) {
+    const ordine = libere(vignette);
+    const i = ordine.indexOf(v);
+    if (i < 0) return false;
+    const j = { fondo: 0, indietro: Math.max(0, i - 1), avanti: Math.min(ordine.length - 1, i + 1), primo: ordine.length - 1 }[modo];
+    if (j === undefined || j === i) return false;
+    ordine.splice(i, 1);
+    ordine.splice(j, 0, v);
+    ordine.forEach((w, k) => { w.livello = k + 1; });
+    return true;
+  }
 
   function trovaGiunti(vignette, spazio) {
     const coppie = [];
@@ -5077,10 +5168,28 @@ Vignetta.dati.modoSemplice = {
     });
   }
 
+  // Toglie una vignetta dalla pagina. Una libera si toglie e basta; una della griglia lascia il posto
+  // alla vicina allineata, che si allarga. Restituisce la vicina (o null).
+  function togli(vignette, v, spazio) {
+    let vicina = null;
+    for (const dir of v.incastonata ? [] : ['sx', 'dx', 'su', 'giu']) {
+      vicina = vicinoAllineato(v, normali(vignette), dir, tolleranzaGiunti(spazio));
+      if (vicina) break;
+    }
+    if (vicina) {
+      Object.assign(vicina, unione(vicina, v));
+      if (!vicina.scarti) delete vicina.scarti;
+    }
+    vignette.splice(vignette.indexOf(v), 1);
+    ordinaLettura(vignette);
+    return vicina;
+  }
+
   V.geometria = {
     MINIMO, tolleranzaGiunti, trovaGiunti, latiLiberi, asseDelLato, limitiGiunto, limitiLato, applicaGiunto, applicaLato,
     vicinoAllineato, puoDividere, dividi, unione, ordinaLettura,
     obliqua, punti, tracciato, contiene, pulisci, limitiInclina, inclinaGiunto, normali, dallAlto,
+    libere, inOrdineDiDisegno, inCima, spostaLivello, togli,
   };
 })(window.Vignetta);
 
@@ -5952,6 +6061,7 @@ Vignetta.dati.modoSemplice = {
 
   function spostaDi(dx, dy) {
     if (V.stato.multipla.length) {
+      if (vignetteScelte(V.paginaAttiva()).length) return; // con le vignette si sposta trascinando
       suMultipla(t('azioni.spostaSelezione'), (elementi) => elementi.forEach((el) => { if (!el.bloccato) sposta(el, dx, dy); }));
       return;
     }
@@ -5973,11 +6083,46 @@ Vignetta.dati.modoSemplice = {
     return risultato;
   }
 
+  // Elimina tutto ciò che è selezionato, vignette comprese, in un solo passo di annulla. Una vignetta della
+  // griglia lascia il posto alla vicina, come quando si elimina da sola.
   function eliminaMultipla() {
-    suMultipla(t('azioni.eliminaSelezione'), (elementi, pagina, trovati) => {
+    V.storia.esegui(t('azioni.eliminaSelezione'), (p) => {
+      const pagina = p.pagine[V.stato.paginaCorrente];
+      const trovati = V.stato.multipla.map((id) => V.trovaElemento(pagina, id)).filter(Boolean);
       trovati.forEach((r) => r.lista.splice(r.lista.indexOf(r.elemento), 1));
       pulisciGruppi(pagina);
+      V.stato.multipla.forEach((id) => {
+        const v = pagina.vignette.find((x) => x.id === id);
+        if (v) V.geometria.togli(pagina.vignette, v, p.pagina.spazio);
+      });
     });
+  }
+
+  // Le vignette che sono nella selezione multipla.
+  const vignetteScelte = (pagina) => V.stato.multipla.map((id) => pagina.vignette.find((v) => v.id === id)).filter(Boolean);
+
+  // Il riquadro di una vignetta (anche obliqua), come quello degli elementi.
+  function riquadroVignetta(v) {
+    const pt = V.geometria.punti(v);
+    return {
+      x1: Math.min(...pt.map((q) => q[0])), y1: Math.min(...pt.map((q) => q[1])),
+      x2: Math.max(...pt.map((q) => q[0])), y2: Math.max(...pt.map((q) => q[1])),
+    };
+  }
+
+  // Il riquadro di tutta la selezione multipla, vignette ed elementi.
+  function riquadroSelezione(pagina) {
+    const r = V.stato.multipla.map((id) => {
+      const f = V.trovaElemento(pagina, id);
+      if (f) return riquadro(f.elemento);
+      const v = pagina.vignette.find((x) => x.id === id);
+      return v ? riquadroVignetta(v) : null;
+    }).filter(Boolean);
+    if (!r.length) return null;
+    return {
+      x1: Math.min(...r.map((q) => q.x1)), y1: Math.min(...r.map((q) => q.y1)),
+      x2: Math.max(...r.map((q) => q.x2)), y2: Math.max(...r.map((q) => q.y2)),
+    };
   }
 
   function allineaMultipla(modo) {
@@ -5987,6 +6132,7 @@ Vignetta.dati.modoSemplice = {
   // Raggruppa la selezione multipla. Gli elementi devono stare nello stesso elenco (la pagina o
   // lo stesso gruppo); il gruppo prende il posto, nei livelli, dell'elemento più in alto.
   function raggruppa() {
+    if (vignetteScelte(V.paginaAttiva()).length) return; // si raggruppano solo gli elementi liberi
     let nuovo = null;
     suMultipla(t('azioni.raggruppa'), (elementi, pagina, trovati) => {
       const lista = trovati[0].lista;
@@ -6024,7 +6170,7 @@ Vignetta.dati.modoSemplice = {
   V.elementi = {
     MINIMO, geometria, dimensioni, ingombro, aggiungiDaFile, aggiungiDaArchivio, spostaLivello, duplica, allinea,
     impostaRitaglio, vignettaSotto, mettiNellaVignetta, rendiLibera, suSelezionato, eliminaSelezionato, spostaDi,
-    riquadro, riquadroDi, sposta, trasforma, ripristina, nuoviId, suMultipla, eliminaMultipla, allineaMultipla, raggruppa, separa, apriGruppo,
+    riquadro, riquadroDi, sposta, trasforma, ripristina, nuoviId, suMultipla, eliminaMultipla, allineaMultipla, vignetteScelte, riquadroVignetta, riquadroSelezione, raggruppa, separa, apriGruppo, pulisciGruppi,
   };
 })(window.Vignetta);
 
@@ -8041,6 +8187,8 @@ Vignetta.dati.modoSemplice = {
 
     V.ascolta('cambiato', aggiorna);
     V.ascolta('selezione', disegna);
+    // Selezionando altro si esce dalla modifica della foto.
+    V.ascolta('selezione', (id) => { if (V.stato.modificaFoto && id !== V.stato.modificaFoto) { V.stato.modificaFoto = null; V.annuncia('modificaFoto', null); aggiornaPulsanteFoto(); } });
     // Se la finestra cambia misura mentre è aperta la schermata iniziale, il foglio si riadatta alla chiusura.
     V.ascolta('schermataChiusa', aggiorna);
     window.addEventListener('resize', () => { if (V.stato.progetto) aggiorna(); });
@@ -8737,7 +8885,7 @@ Vignetta.dati.modoSemplice = {
     const fondo = immagineDiSfondo(progetto, pagina);
     if (fondo) contenuto.append(fondo);
     // Le incastonate si disegnano per ultime, sopra le altre, staccate da un bordo del colore della pagina.
-    const ordine = V.geometria.normali(pagina.vignette).concat(pagina.vignette.filter((v) => v.incastonata));
+    const ordine = V.geometria.inOrdineDiDisegno(pagina.vignette);
     ordine.forEach((v) => {
       const i = pagina.vignette.indexOf(v);
       if (v.incastonata) {
@@ -8818,7 +8966,15 @@ Vignetta.dati.modoSemplice = {
       guide.append(el('path', { d: tracciato, class: 'griglia-pagina' }));
     }
     const sel = perId.get(V.stato.selezione);
-    if (sel && sel.incastonata) {
+    if (sel && V.stato.modificaFoto === sel.id) {
+      // Modifica della foto: un contorno tratteggiato del colore di accento dice che si sta lavorando sulla foto.
+      guide.append(V.geometria.obliqua(sel)
+        ? el('path', { d: V.geometria.tracciato(sel), class: 'contorno-modifica-foto' })
+        : el('rect', { x: sel.x, y: sel.y, width: sel.l, height: sel.a, class: 'contorno-modifica-foto' }));
+    }
+    if (sel && V.stato.modificaFoto === sel.id) {
+      // niente maniglie della vignetta mentre si modifica la foto
+    } else if (sel && sel.incastonata) {
       // Libera o incastonata: contorno sul profilo vero, angoli, pallino per ruotare, barretta per spostarla.
       const m = px(3);
       if (V.geometria.obliqua(sel)) guide.append(el('path', { d: V.geometria.tracciato(sel), class: 'contorno-selezione' }));
@@ -8955,11 +9111,15 @@ Vignetta.dati.modoSemplice = {
       const ga = V.trovaElemento(pagina, V.stato.gruppoAperto);
       if (ga) guide.append(contornoTratteggiato(V.elementi.riquadro(ga.elemento), 'contorno-gruppo-aperto'));
     }
-    // Selezione multipla: un contorno per ogni elemento e uno per l'insieme.
+    // Selezione multipla: un contorno per ogni elemento e vignetta, e uno per l'insieme.
     if (V.stato.multipla.length) {
       const scelti = V.stato.multipla.map((id) => V.trovaElemento(pagina, id)).filter(Boolean).map((r) => r.elemento);
       scelti.forEach((x) => guide.append(contornoTratteggiato(V.elementi.riquadro(x), 'contorno-multiplo')));
-      if (scelti.length) guide.append(contornoTratteggiato(V.elementi.riquadroDi(scelti), 'contorno-selezione'));
+      V.elementi.vignetteScelte(pagina).forEach((v) => guide.append(el('path', {
+        d: V.geometria.tracciato(v), class: 'contorno-multiplo contorno-vignetta-multipla', 'data-multipla': v.id,
+      })));
+      const insieme = V.elementi.riquadroSelezione(pagina);
+      if (insieme) guide.append(contornoTratteggiato(insieme, 'contorno-selezione'));
     }
     if (elmSel) maniglie.append(elmSel.tipo === 'gruppo' ? maniglieGruppo(elmSel) : maniglieElemento(elmSel));
 
@@ -9123,15 +9283,12 @@ Vignetta.dati.modoSemplice = {
       const id = t.getAttribute('data-el');
       // Maiusc+clic (o la modalità "seleziona più" per il tocco): aggiunge o toglie dalla selezione.
       if (e.shiftKey || V.stato.aggiungiAllaSelezione) {
-        const attuali = V.stato.multipla.length ? V.stato.multipla.slice() : (V.elementoSelezionato() ? [V.stato.selezione] : []);
-        const i = attuali.indexOf(id);
-        if (i >= 0) attuali.splice(i, 1); else attuali.push(id);
-        V.selezionaMultipla(attuali);
+        cambiaNellaSelezione(id);
         return;
       }
       // Un elemento della selezione multipla: si spostano tutti insieme.
       if (V.stato.multipla.includes(id)) {
-        iniziaTrascinamento(e, { tipo: 'sposta-multi', asse: 'libero', ids: [] });
+        iniziaSpostaMulti(e);
         return;
       }
       // Doppio clic (o doppio tocco) su un balloon o un effetto sonoro: si modifica il testo.
@@ -9174,23 +9331,155 @@ Vignetta.dati.modoSemplice = {
       const lato = t.getAttribute('data-lato');
       V.seleziona(id);
       iniziaTrascinamento(e, { tipo: 'lato', id, lato, asse: V.geometria.asseDelLato(lato), ids: [id] });
+    } else if (t.hasAttribute('data-id') && V.stato.aggiungiAllaSelezione) {
+      // «Seleziona più» (per il tocco): ogni vignetta toccata si aggiunge o si toglie.
+      cambiaNellaSelezione(t.getAttribute('data-id'));
     } else if (t.hasAttribute('data-id') && e.shiftKey) {
-      iniziaRettangolo(e);
+      // Maiusc+clic aggiunge o toglie la vignetta; Maiusc e trascinare disegna il rettangolo.
+      iniziaRettangolo(e, t.getAttribute('data-id'));
+    } else if (t.hasAttribute('data-id') && V.stato.multipla.includes(t.getAttribute('data-id'))) {
+      // Una vignetta della selezione multipla: si sposta tutto insieme.
+      iniziaSpostaMulti(e);
     } else if (t.hasAttribute('data-id')) {
       const id = t.getAttribute('data-id');
       const v = vignettaDi(id);
-      // Una vignetta già selezionata con un'immagine: trascinando si sposta la foto dentro la cornice.
-      if (V.stato.selezione === id && v && v.immagine) {
+      // Doppio clic (o doppio tocco) su una vignetta con la foto: si entra (o si esce) dalla modifica della foto.
+      const ora = performance.now();
+      const doppio = ultimoTocco.id === id && ora - ultimoTocco.tempo < 400;
+      ultimoTocco = { id, tempo: ora };
+      if (doppio && v && v.immagine) {
+        e.preventDefault();
+        ultimoTocco = { id: null, tempo: 0 }; // la pressione successiva (per trascinare la foto) non è un altro doppio clic
+        modificaFoto(V.stato.modificaFoto === id ? null : id);
+        return;
+      }
+      if (V.stato.modificaFoto === id && v && v.immagine) {
+        // Nella modifica della foto il trascinamento sposta la foto dentro la cornice.
         iniziaTrascinamento(e, { tipo: 'immagine', id, asse: 'libero', ids: [] });
-      } else if (V.stato.selezione === id && v && v.incastonata) {
-        // Un'incastonata già selezionata e senza foto: si sposta trascinandola.
+      } else if (v && v.incastonata) {
+        // Una vignetta libera si sposta trascinandola, con la sua foto e i balloon che stanno dentro.
+        V.seleziona(id);
         iniziaTrascinamento(e, { tipo: 'inc-sposta', id, asse: 'libero', ids: [id] });
       } else {
+        // Una vignetta della griglia: si seleziona; trascinandola un po' si stacca e si sposta.
         V.seleziona(id);
+        if (v) staccaTrascinando(e, v);
       }
+    } else if (e.pointerType === 'mouse') {
+      // Sulla pagina fuori dalle vignette: col mouse si può disegnare il rettangolo di selezione.
+      iniziaRettangolo(e);
     } else {
       V.seleziona(null);
     }
+  }
+
+  // Aggiunge o toglie una vignetta o un elemento dalla selezione.
+  function cambiaNellaSelezione(id) {
+    const attuali = V.selezioneAttuale();
+    const i = attuali.indexOf(id);
+    if (i >= 0) attuali.splice(i, 1); else attuali.push(id);
+    V.selezionaMultipla(attuali);
+  }
+
+  // Si trascina la selezione multipla. Se ci sono vignette della griglia, si aspetta di aver trascinato
+  // almeno 12 pixel: allora si staccano tutte (il loro posto resta vuoto) e si sposta tutto insieme.
+  // Staccare e spostare sono un solo passo di annulla.
+  function iniziaSpostaMulti(e) {
+    const griglia = V.stato.multipla.map(vignettaDi).filter((v) => v && !v.incastonata);
+    if (!griglia.length) { iniziaTrascinamento(e, { tipo: 'sposta-multi', asse: 'libero', ids: [] }); return; }
+    const x0 = e.clientX, y0 = e.clientY;
+    const muovi = (m) => {
+      if (m.pointerId !== e.pointerId || Math.hypot(m.clientX - x0, m.clientY - y0) < SOGLIA_STACCO_PX) return;
+      fine();
+      if (gesto.dita > 1 || trascinamento) return;
+      const pagina = V.paginaAttiva();
+      V.storia.inizia(V.t('azioni.spostaSelezione'));
+      V.stato.multipla.forEach((id) => {
+        const w = pagina.vignette.find((x) => x.id === id);
+        if (w && !w.incastonata) { w.incastonata = true; V.geometria.inCima(pagina.vignette, w); }
+      });
+      iniziaTrascinamento(e, { tipo: 'sposta-multi', asse: 'libero', ids: [] });
+      V.interfaccia.avvisoStaccata();
+    };
+    const fine = () => {
+      window.removeEventListener('pointermove', muovi);
+      window.removeEventListener('pointerup', fine);
+      window.removeEventListener('pointercancel', fine);
+    };
+    e.preventDefault();
+    window.addEventListener('pointermove', muovi);
+    window.addEventListener('pointerup', fine);
+    window.addEventListener('pointercancel', fine);
+  }
+
+  // --- Modifica della foto dentro la cornice ---
+  // Si entra con un doppio clic sulla vignetta o con il pulsante nel pannello; si esce con un altro doppio
+  // clic, con «Fine», con Esc o selezionando altro. Non fa parte del progetto (come la selezione).
+  function modificaFoto(id) {
+    const v = id && vignettaDi(id);
+    V.stato.modificaFoto = v && v.immagine ? id : null;
+    if (V.stato.modificaFoto) {
+      V.seleziona(id);
+      const tocco = V.tocco && V.tocco.attivo();
+      V.interfaccia.avviso(V.t(tocco ? 'tavola.modificaFotoAiutoTocco' : 'tavola.modificaFotoAiuto'));
+    }
+    V.annuncia('modificaFoto', V.stato.modificaFoto);
+    aggiornaPulsanteFoto();
+    disegna();
+  }
+
+  // Il pulsante del pannello («Sposta e ingrandisci la foto» / «Fine») segue lo stato.
+  function aggiornaPulsanteFoto() {
+    const b = document.getElementById('pr-modifica-foto');
+    if (!b) return;
+    const attivo = !!V.stato.modificaFoto && V.stato.modificaFoto === V.stato.selezione;
+    b.setAttribute('aria-pressed', String(attivo));
+    const s = b.querySelector('span');
+    if (s) s.textContent = V.t(attivo ? 'proprieta.modificaFotoFine' : 'proprieta.modificaFoto');
+  }
+
+  // Una vignetta della griglia trascinata di almeno 12 pixel si stacca dalla griglia (il suo posto resta vuoto)
+  // e si sposta come una vignetta libera, con la foto e i balloon dentro. Tutto è un solo passo di annulla.
+  const SOGLIA_STACCO_PX = 12;
+  function staccaTrascinando(e, v) {
+    const x0 = e.clientX, y0 = e.clientY;
+    const muovi = (m) => {
+      if (m.pointerId !== e.pointerId || Math.hypot(m.clientX - x0, m.clientY - y0) < SOGLIA_STACCO_PX) return;
+      fine();
+      if (gesto.dita > 1 || trascinamento) return;
+      const pagina = V.paginaAttiva();
+      const w = pagina.vignette.find((x) => x.id === v.id);
+      if (!w || w.incastonata) return;
+      V.storia.inizia(V.t('azioni.stacca'));
+      w.incastonata = true;
+      V.geometria.inCima(pagina.vignette, w);
+      iniziaTrascinamento(e, { tipo: 'inc-sposta', id: w.id, asse: 'libero', ids: [w.id] });
+      if (trascinamento) trascinamento.cosa = V.t('azioni.stacca');
+      V.interfaccia.avvisoStaccata();
+    };
+    const fine = () => {
+      window.removeEventListener('pointermove', muovi);
+      window.removeEventListener('pointerup', fine);
+      window.removeEventListener('pointercancel', fine);
+    };
+    window.addEventListener('pointermove', muovi);
+    window.addEventListener('pointerup', fine);
+    window.addEventListener('pointercancel', fine);
+  }
+
+  // Gli elementi che stanno in una vignetta la seguono quando si sposta: un balloon conta dove punta la
+  // sua coda (chi parla sta lì), gli altri dove sta il loro centro, come nel copione. Quelli bloccati no.
+  function elementiDentro(pagina, v) {
+    const sopra = (x, y) => V.geometria.dallAlto(pagina.vignette).find((w) => V.geometria.contiene(w, x, y)) === v;
+    return (pagina.elementi || []).filter((el) => {
+      if (el.bloccato) return false;
+      if (el.tipo === 'gruppo') {
+        const r = V.elementi.riquadro(el);
+        return sopra((r.x1 + r.x2) / 2, (r.y1 + r.y2) / 2);
+      }
+      if (el.tipo === 'balloon' && el.coda) return sopra(el.x + el.coda.dx, el.y + el.coda.dy) || sopra(el.x, el.y);
+      return sopra(el.x, el.y);
+    }).map((el) => el.id);
   }
 
   function iniziaTrascinamento(e, info) {
@@ -9200,7 +9489,13 @@ Vignetta.dati.modoSemplice = {
     const pagina = V.paginaAttiva();
     let cosa = V.t('azioni.ridimensiona');
     if (info.tipo === 'sposta-multi') {
-      info.copie = new Map(V.stato.multipla.map((id) => [id, JSON.parse(JSON.stringify(elementoDi(id)))]));
+      // Gli elementi scelti, più quelli che stanno nelle vignette scelte (le seguono, come una vignetta sola).
+      const vignette = V.stato.multipla.map(vignettaDi).filter(Boolean);
+      const ids = V.stato.multipla.filter((id) => elementoDi(id));
+      vignette.forEach((v) => elementiDentro(pagina, v).forEach((id) => { if (!ids.includes(id)) ids.push(id); }));
+      info.copie = new Map(ids.map((id) => [id, JSON.parse(JSON.stringify(elementoDi(id)))]));
+      info.vignette = new Map(vignette.map((v) => [v.id, { x: v.x, y: v.y, l: v.l, a: v.a }]));
+      info.pagina = V.modello.dimensioni(progetto.pagina);
       cosa = V.t('azioni.spostaSelezione');
     } else if (info.tipo.endsWith('-gr')) {
       const gruppo = elementoDi(info.id);
@@ -9228,6 +9523,7 @@ Vignetta.dati.modoSemplice = {
       const v = vignettaDi(info.id);
       info.originale = { x: v.x, y: v.y, l: v.l, a: v.a, scarti: JSON.parse(JSON.stringify(v.scarti || {})), punti: V.geometria.punti(v) };
       info.pagina = V.modello.dimensioni(progetto.pagina);
+      if (info.tipo === 'inc-sposta') { info.seguono = elementiDentro(pagina, v); info.spostati = { x: 0, y: 0 }; }
       cosa = V.t({ 'inc-sposta': 'azioni.spostaIncastonata', 'inc-angolo': 'azioni.ridimensiona', 'inc-deforma': 'azioni.deformaAngolo', 'inc-ruota': 'azioni.ruotaVignetta' }[info.tipo]);
     } else if (info.tipo === 'inclina') {
       info.originali = new Map(pagina.vignette.map((v) => [v.id, JSON.parse(JSON.stringify(v.scarti || {}))]));
@@ -9259,7 +9555,14 @@ Vignetta.dati.modoSemplice = {
     const p = puntoMm(e);
 
     if (info.tipo === 'sposta-multi') {
-      const dx = p.x - info.inizio.x, dy = p.y - info.inizio.y;
+      let dx = p.x - info.inizio.x, dy = p.y - info.inizio.y;
+      if (info.vignette.size) {
+        // Le vignette restano dentro il foglio: tutta la selezione si ferma insieme.
+        const P = info.pagina, o = [...info.vignette.values()];
+        dx = V.limita(Math.round(dx * 2) / 2, Math.max(...o.map((q) => -q.x)), Math.min(...o.map((q) => P.l - q.l - q.x)));
+        dy = V.limita(Math.round(dy * 2) / 2, Math.max(...o.map((q) => -q.y)), Math.min(...o.map((q) => P.a - q.a - q.y)));
+        info.vignette.forEach((q, id) => { const v = vignettaDi(id); if (v) { v.x = q.x + dx; v.y = q.y + dy; } });
+      }
       info.copie.forEach((copia, id) => {
         const elm = elementoDi(id);
         if (!elm || elm.bloccato) return;
@@ -9359,6 +9662,12 @@ Vignetta.dati.modoSemplice = {
         if (!e.altKey) aggancia(v, info, { sinistra: true, destra: true, centro: true, alto: true, basso: true });
         v.x = V.limita(v.x, 0, P.l - o.l);
         v.y = V.limita(v.y, 0, P.a - o.a);
+        // I balloon e gli elementi che stanno dentro seguono la vignetta (la foto la segue da sola).
+        const ddx = v.x - o.x - info.spostati.x, ddy = v.y - o.y - info.spostati.y;
+        if (ddx || ddy) {
+          info.seguono.forEach((idEl) => { const elm = elementoDi(idEl); if (elm) V.elementi.sposta(elm, ddx, ddy); });
+          info.spostati = { x: v.x - o.x, y: v.y - o.y };
+        }
       } else if (info.tipo === 'inc-angolo') {
         const [sx, sy] = info.angolo, M = V.geometria.MINIMO;
         if (sx > 0) { v.x = o.x; v.l = V.limita(o.l + dx, M, P.l - o.x); }
@@ -9445,7 +9754,9 @@ Vignetta.dati.modoSemplice = {
     trascinamento = null;
     try { svg.releasePointerCapture(e.pointerId); } catch (_) { /* già rilasciato */ }
     delete document.body.dataset.trascinamento;
-    if (['giunto', 'lato'].includes(info.tipo) || info.tipo.startsWith('inc-')) V.geometria.ordinaLettura(V.paginaAttiva().vignette);
+    if (['giunto', 'lato'].includes(info.tipo) || info.tipo.startsWith('inc-') || (info.vignette && info.vignette.size)) {
+      V.geometria.ordinaLettura(V.paginaAttiva().vignette);
+    }
     V.storia.concludi(info.cosa);
     disegna();
   }
@@ -9481,12 +9792,12 @@ Vignetta.dati.modoSemplice = {
   // --- Rettangolo di selezione ---
   // Trascinando su una zona vuota del tavolo (o con Maiusc sulla pagina) si disegna un rettangolo:
   // si selezionano gli elementi liberi che tocca. Un clic senza trascinare toglie la selezione.
-  function iniziaRettangolo(e) {
+  function iniziaRettangolo(e, idClic) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
     const inizio = { x: e.clientX, y: e.clientY };
     const aggiungi = e.shiftKey;
-    const prima = V.stato.multipla.length ? V.stato.multipla.slice() : (V.elementoSelezionato() ? [V.stato.selezione] : []);
+    const prima = V.selezioneAttuale();
     const riquadro = document.createElement('div');
     riquadro.className = 'rettangolo-selezione';
     let mosso = false;
@@ -9503,7 +9814,11 @@ Vignetta.dati.modoSemplice = {
       window.removeEventListener('pointerup', fine);
       window.removeEventListener('pointercancel', fine);
       riquadro.remove();
-      if (!mosso) { if (!aggiungi) V.seleziona(null); return; }
+      if (!mosso) {
+        if (idClic) cambiaNellaSelezione(idClic); // Maiusc+clic su una vignetta
+        else if (!aggiungi) V.seleziona(null);
+        return;
+      }
       const a = puntoMm({ clientX: inizio.x, clientY: inizio.y }), b = puntoMm(ev);
       const r = { x1: Math.min(a.x, b.x), y1: Math.min(a.y, b.y), x2: Math.max(a.x, b.x), y2: Math.max(a.y, b.y) };
       const pagina = V.paginaAttiva();
@@ -9513,6 +9828,12 @@ Vignetta.dati.modoSemplice = {
         const q = V.elementi.riquadro(x);
         return q.x1 < r.x2 && q.x2 > r.x1 && q.y1 < r.y2 && q.y2 > r.y1;
       }).map((x) => x.id);
+      // Le vignette si prendono se il rettangolo le contiene tutte (così partendo da una vignetta non la si prende per forza).
+      if (!ga) {
+        pagina.vignette.forEach((v) => {
+          if (V.geometria.punti(v).every(([x, y]) => x >= r.x1 && x <= r.x2 && y >= r.y1 && y <= r.y2)) presi.push(v.id);
+        });
+      }
       V.selezionaMultipla(aggiungi ? [...prima, ...presi] : presi);
     };
     window.addEventListener('pointermove', muovi);
@@ -9575,7 +9896,173 @@ Vignetta.dati.modoSemplice = {
     });
   }
 
-  V.tavola = { init, aggiorna, disegna, svgPagina, TIPO_LIBRERIA, zoom, lettering, gesto: () => ({ dita: gesto.dita, pizzico: !!gesto.pizzico }) };
+  V.tavola = { init, aggiorna, disegna, modificaFoto, elementiDentro, svgPagina, TIPO_LIBRERIA, zoom, lettering, gesto: () => ({ dita: gesto.dita, pizzico: !!gesto.pizzico }) };
+})(window.Vignetta);
+
+</script>
+<script>
+// moduli/appunti.js
+/* appunti.js: taglia, copia e incolla vignette ed elementi, anche da una pagina all'altra.
+   Gli appunti stanno nell'app (non in quelli del computer) e valgono per il fumetto aperto: le foto
+   si ritrovano solo nel fumetto da cui vengono. Una vignetta porta con sé la foto e gli elementi che
+   stanno dentro (come quando si sposta); incollata è sempre libera, sopra le altre. */
+(function (V) {
+  'use strict';
+
+  const t = (k, p) => V.t(k, p);
+  const SCARTO = 8; // mm: di quanto si sposta ciò che si incolla sulla pagina dove c'è già l'originale
+
+  // { progetto, vignette: [...], elementi: [...], origine: { pagina, ids } , volte: Map(idPagina → incollati) }
+  let appunti = null;
+
+  const pieni = () => !!(appunti && V.stato.progetto && appunti.progetto === V.stato.progetto.id);
+
+  // Ciò che è selezionato: vignette, elementi scelti e quelli che stanno nelle vignette scelte.
+  function raccogli() {
+    const pagina = V.paginaAttiva();
+    const ids = V.selezioneAttuale();
+    const vignette = ids.map((id) => pagina.vignette.find((v) => v.id === id)).filter(Boolean);
+    const elementi = ids.filter((id) => V.trovaElemento(pagina, id));
+    vignette.forEach((v) => V.tavola.elementiDentro(pagina, v).forEach((id) => { if (!elementi.includes(id)) elementi.push(id); }));
+    // Un elemento dentro un gruppo scelto viaggia già con il gruppo.
+    const sole = elementi.filter((id) => !elementi.some((g) => g !== id && V.dentroGruppo(pagina, g, id)));
+    return { vignette: vignette.map((v) => v.id), elementi: sole };
+  }
+
+  function copiaNegliAppunti(scelti) {
+    const pagina = V.paginaAttiva();
+    const ordine = (pagina.elementi || []);
+    appunti = {
+      progetto: V.stato.progetto.id,
+      vignette: V.geometria.inOrdineDiDisegno(pagina.vignette).filter((v) => scelti.vignette.includes(v.id)).map((v) => JSON.parse(JSON.stringify(v))),
+      // Gli elementi nell'ordine dei livelli, così incollati restano uno sopra l'altro come prima.
+      elementi: scelti.elementi.map((id) => V.trovaElemento(pagina, id).elemento)
+        .sort((a, b) => ordine.indexOf(a) - ordine.indexOf(b)).map((el) => JSON.parse(JSON.stringify(el))),
+      origine: { pagina: pagina.id, ids: [...scelti.vignette, ...scelti.elementi] },
+      volte: new Map(),
+    };
+    V.annuncia('appunti');
+  }
+
+  function copia() {
+    const scelti = raccogli();
+    if (!scelti.vignette.length && !scelti.elementi.length) return false;
+    copiaNegliAppunti(scelti);
+    V.interfaccia.avviso(t('appunti.copiato', { cosa: descrivi() }));
+    return true;
+  }
+
+  // Taglia: negli appunti e via dalla pagina. Il posto di una vignetta della griglia resta vuoto.
+  function taglia() {
+    const scelti = raccogli();
+    if (!scelti.vignette.length && !scelti.elementi.length) return false;
+    copiaNegliAppunti(scelti);
+    V.storia.esegui(t('azioni.taglia'), (p) => {
+      const pagina = p.pagine[V.stato.paginaCorrente];
+      scelti.elementi.forEach((id) => {
+        const r = V.trovaElemento(pagina, id);
+        if (r) r.lista.splice(r.lista.indexOf(r.elemento), 1);
+      });
+      V.elementi.pulisciGruppi(pagina);
+      pagina.vignette = pagina.vignette.filter((v) => !scelti.vignette.includes(v.id));
+      V.geometria.ordinaLettura(pagina.vignette);
+    });
+    V.seleziona(null);
+    V.interfaccia.avviso(t('appunti.tagliato', { cosa: descrivi() }));
+    return true;
+  }
+
+  function descrivi() {
+    const v = appunti.vignette.length, e = appunti.elementi.length;
+    const pv = v === 1 ? t('gruppi.unaVignetta') : t('gruppi.nVignette', { n: v });
+    const pe = e === 1 ? t('gruppi.unElemento') : t('gruppi.nElementi', { n: e });
+    const testo = v && e ? t('appunti.eCongiunzione', { a: pv, b: pe }) : v ? pv : pe;
+    return testo.charAt(0).toLowerCase() + testo.slice(1);
+  }
+
+  function incolla() {
+    if (!pieni()) return false;
+    const corrente = V.paginaAttiva();
+    // Sulla pagina dove c'è ancora l'originale (o dove si è già incollato) si sposta un po', per vederlo.
+    const presente = appunti.origine.ids.some((id) => corrente.vignette.some((v) => v.id === id) || V.trovaElemento(corrente, id));
+    const volte = appunti.volte.get(corrente.id) || 0;
+    const passi = volte + (presente ? 1 : 0);
+    const nuovi = [];
+    V.storia.esegui(t('azioni.incolla'), (p) => {
+      const pagina = p.pagine[V.stato.paginaCorrente];
+      const P = V.modello.dimensioni(p.pagina);
+      const vignette = appunti.vignette.map((v) => Object.assign(JSON.parse(JSON.stringify(v)), { id: V.nuovoId('v'), incastonata: true }));
+      // Gli elementi prendono id nuovi tutti insieme, così i balloon collegati restano collegati tra loro.
+      const elementi = JSON.parse(JSON.stringify(appunti.elementi));
+      V.elementi.nuoviId({ id: 'appunti', tipo: 'gruppo', figli: elementi });
+      // Lo spostamento: le vignette restano dentro il foglio, e tutto si sposta insieme.
+      let dx = SCARTO * passi, dy = SCARTO * passi;
+      if (vignette.length) {
+        dx = V.limita(dx, Math.max(...vignette.map((v) => -v.x)), Math.min(...vignette.map((v) => P.l - v.l - v.x)));
+        dy = V.limita(dy, Math.max(...vignette.map((v) => -v.y)), Math.min(...vignette.map((v) => P.a - v.a - v.y)));
+      }
+      vignette.forEach((v) => {
+        v.x = V.arrotonda(v.x + dx); v.y = V.arrotonda(v.y + dy);
+        delete v.livello;
+        pagina.vignette.push(v);
+        V.geometria.inCima(pagina.vignette, v);
+        nuovi.push(v.id);
+      });
+      V.geometria.ordinaLettura(pagina.vignette);
+      pagina.elementi = pagina.elementi || [];
+      elementi.forEach((el) => {
+        if (dx || dy) V.elementi.sposta(el, dx, dy);
+        el.bloccato = false;
+        pagina.elementi.push(el);
+        nuovi.push(el.id);
+      });
+    });
+    appunti.volte.set(corrente.id, volte + 1);
+    V.stato.gruppoAperto = null;
+    V.selezionaMultipla(nuovi);
+    return true;
+  }
+
+  // Le scorciatoie Cmd/Ctrl + X, C, V: solo quando non si sta scrivendo in un campo.
+  function suTasto(e) {
+    const mod = e.metaKey || e.ctrlKey;
+    if (!mod || e.altKey || e.shiftKey) return;
+    const tasto = e.key.toLowerCase();
+    if (!['x', 'c', 'v'].includes(tasto)) return;
+    if (e.target.closest && e.target.closest('input, select, textarea, [contenteditable]')) return;
+    if (document.querySelector('dialog[open]')) return;
+    if (window.getSelection && String(window.getSelection())) return; // un testo selezionato nella pagina: copia normale
+    if (!V.stato.progetto) return;
+    const fatto = tasto === 'c' ? copia() : tasto === 'x' ? taglia() : incolla();
+    if (fatto) e.preventDefault();
+  }
+
+  // Il gruppo dei pulsanti nel pannello delle proprietà. Nella pagina c'è solo Incolla, e solo se c'è qualcosa.
+  function gruppo(opzioni) {
+    const { h, btnIcona } = V.ui;
+    const solo = !!(opzioni && opzioni.soloIncolla);
+    const tocco = V.tocco && V.tocco.attivo();
+    const pulsante = (chiave, azione) => btnIcona(chiave, { class: 'btn', 'data-appunti': chiave, onclick: azione }, t('appunti.' + chiave));
+    const g = h('div', { class: 'gruppo gruppo-appunti', 'data-comando': 'appunti', 'data-solo-incolla': String(solo) },
+      h('p', { class: 'gruppo-titolo' }, t(solo ? 'appunti.incolla' : 'appunti.titolo')),
+      h('div', { class: 'fila-pulsanti' }, ...(solo ? [] : [pulsante('taglia', taglia), pulsante('copia', copia)]), pulsante('incolla', incolla)),
+      h('p', { class: 'aiuto' }, t(solo ? 'appunti.aiutoPagina' : tocco ? 'appunti.aiutoTocco' : 'appunti.aiuto')));
+    aggiornaGruppo(g);
+    return g;
+  }
+  function aggiornaGruppo(g) {
+    const ci = pieni();
+    g.querySelector('[data-appunti="incolla"]').disabled = !ci;
+    if (g.dataset.soloIncolla === 'true') g.hidden = !ci;
+  }
+
+  function init() {
+    V.ascolta('appunti', () => document.querySelectorAll('.gruppo-appunti').forEach(aggiornaGruppo));
+    document.addEventListener('keydown', suTasto);
+    V.ascolta('aperto', () => { appunti = null; V.annuncia('appunti'); });
+  }
+
+  V.appunti = { init, copia, taglia, incolla, pieni, gruppo };
 })(window.Vignetta);
 
 </script>
@@ -9647,7 +10134,9 @@ Vignetta.dati.modoSemplice = {
     a.classList.add('visibile');
     clearTimeout(timerAvviso);
     // Con un comando resta di più, e i testi lunghi restano il tempo di leggerli.
-    timerAvviso = setTimeout(() => a.classList.remove('visibile'), comando ? Math.max(9000, testo.length * 65) : 2400);
+    // Un messaggio breve può chiedere la sua durata (comando.durata, in millisecondi).
+    const durata = comando && comando.durata ? comando.durata : comando ? Math.max(9000, testo.length * 65) : 2400;
+    timerAvviso = setTimeout(() => a.classList.remove('visibile'), durata);
   }
 
   // Un avviso che aspetta la fine di quello che si sta leggendo, così nessuno dei due si perde.
@@ -9837,6 +10326,7 @@ Vignetta.dati.modoSemplice = {
         h('dt', {}, t('proprieta.altezza')), h('dd', { id: 'pr-a' })),
       gruppoImmagine(vignettaSelezionata()),
       gruppoScena(),
+      V.appunti.gruppo(),
       h('div', { class: 'gruppo', 'data-comando': 'vignetta-bordo' },
         h('p', { class: 'gruppo-titolo' }, t('proprieta.bordo')),
         h('label', { class: 'campo', for: 'pr-spessore' },
@@ -9847,7 +10337,24 @@ Vignetta.dati.modoSemplice = {
         h('p', { class: 'gruppo-titolo' }, t('proprieta.angoli')),
         angoli),
       gruppoRiempimento(),
+      gruppoLivelliVignetta(),
       gruppoStruttura());
+  }
+
+  // --- Livelli delle vignette libere (2.1): fra loro, sopra la griglia; i balloon restano sopra tutte ---
+  function gruppoLivelliVignetta() {
+    const livello = (modo, icona, chiave) => btnIcona(icona, {
+      class: 'btn', title: t('proprieta.' + chiave),
+      onclick: () => suSelezionata(t('azioni.livelloVignetta'), (v, pagina) => { V.geometria.spostaLivello(pagina.vignette, v, modo); }),
+    }, t('proprieta.' + chiave + 'Breve'));
+    return h('div', { class: 'gruppo', id: 'pr-livelli-vignetta', 'data-comando': 'vignetta-livelli' },
+      h('p', { class: 'gruppo-titolo' }, t('proprieta.livelli')),
+      h('div', { class: 'griglia-pulsanti' },
+        livello('fondo', 'in-fondo', 'inFondo'),
+        livello('indietro', 'freccia-giu', 'indietro'),
+        livello('avanti', 'freccia-su', 'avanti'),
+        livello('primo', 'in-primo-piano', 'inPrimoPiano')),
+      h('p', { class: 'aiuto' }, t('proprieta.livelliVignettaAiuto')));
   }
 
   // --- Riempimento: retini e linee sul fondo della vignetta ---
@@ -9956,9 +10463,16 @@ Vignetta.dati.modoSemplice = {
     });
     const adatta = (modo) => suImmagine(t('azioni.adattaImmagine'), (x) => V.immagini.adatta(x, modo));
 
+    // Il pulsante a vista della modifica della foto (lo stesso del doppio clic sulla vignetta).
+    const modifica = btnIcona('immagine', {
+      class: 'btn btn-allineato', id: 'pr-modifica-foto', 'aria-pressed': String(V.stato.modificaFoto === v.id),
+      onclick: () => V.tavola.modificaFoto(V.stato.modificaFoto === v.id ? null : v.id),
+    }, t(V.stato.modificaFoto === v.id ? 'proprieta.modificaFotoFine' : 'proprieta.modificaFoto'));
+
     return h('div', { class: 'gruppo', 'data-comando': 'vignetta-foto' },
       h('p', { class: 'gruppo-titolo' }, t('proprieta.immagine')),
       h('p', { class: 'nome-file', id: 'pr-nome-immagine' }),
+      modifica,
       h('label', { class: 'campo', for: 'pr-zoom' },
         h('span', { class: 'campo-nome' }, t('proprieta.zoom'), ' ', h('output', { id: 'pr-zoom-val', for: 'pr-zoom' }))),
       zoom,
@@ -10093,6 +10607,7 @@ Vignetta.dati.modoSemplice = {
       if (v.incastonata) return;
       nuova = V.modello.nuovaIncastonata(v);
       pagina.vignette.push(nuova);
+      V.geometria.inCima(pagina.vignette, nuova);
     });
     if (nuova) V.seleziona(nuova.id);
   }
@@ -10105,19 +10620,27 @@ Vignetta.dati.modoSemplice = {
       const stile = V.dati.stili.find((s) => s.id === p.stile);
       nuova = V.modello.nuovaLibera(p.pagina, stile, pagina.vignette.filter((v) => v.incastonata).length, V.stato.paginaCorrente);
       pagina.vignette.push(nuova);
+      V.geometria.inCima(pagina.vignette, nuova);
       V.geometria.ordinaLettura(pagina.vignette, p.pagina.lettura);
     });
     if (nuova) V.seleziona(nuova.id);
   }
 
+  // Dopo aver staccato una vignetta: un messaggio breve con Annulla (il posto vuoto potrebbe sorprendere).
+  function avvisoStaccata() {
+    avviso(t('avvisi.vignettaStaccata'), { etichetta: t('comandi.annulla'), azione: () => $('btn-annulla').click(), durata: 3000 });
+  }
+
   // Una vignetta della griglia diventa libera: il suo posto resta vuoto, le vicine non si muovono.
   function staccaSelezionata() {
     const v = vignettaSelezionata();
-    if (!v || v.incastonata || !window.confirm(t('proprieta.staccaConferma'))) return;
+    if (!v || v.incastonata) return;
     suSelezionata(t('azioni.stacca'), (w, pagina) => {
       w.incastonata = true;
+      V.geometria.inCima(pagina.vignette, w);
       V.geometria.ordinaLettura(pagina.vignette);
     });
+    avvisoStaccata();
   }
 
   // La vignetta libera selezionata torna un rettangolo dritto.
@@ -10128,12 +10651,13 @@ Vignetta.dati.modoSemplice = {
   // Una copia della vignetta selezionata, libera, poco più in basso a destra: stessa forma e bordo, senza immagine.
   function duplicaSelezionata() {
     let nuova = null;
-    suSelezionata(t('azioni.duplica'), (v, pagina) => {
+    suSelezionata(t('azioni.duplicaVignetta'), (v, pagina) => {
       const d = V.modello.dimensioni(V.stato.progetto.pagina);
       const sposta = (pos, mis, max) => (pos + 8 + mis <= max ? pos + 8 : Math.max(0, pos - 8));
       nuova = V.modello.copiaVignetta(v, { x: sposta(v.x, v.l, d.l), y: sposta(v.y, v.a, d.a), l: v.l, a: v.a, scarti: v.scarti });
       nuova.incastonata = true;
       pagina.vignette.push(nuova);
+      V.geometria.inCima(pagina.vignette, nuova);
       V.geometria.ordinaLettura(pagina.vignette);
     });
     if (nuova) V.seleziona(nuova.id);
@@ -10183,19 +10707,9 @@ Vignetta.dati.modoSemplice = {
   }
 
   function eliminaSelezionata() {
+    // Un'incastonata si toglie e basta; una vignetta normale lascia il posto alla vicina.
     const nuovaSelezione = suSelezionata(t('azioni.elimina'), (v, pagina, spazio) => {
-      let vicina = null;
-      // Un'incastonata si toglie e basta; una vignetta normale lascia il posto alla vicina.
-      for (const dir of v.incastonata ? [] : ['sx', 'dx', 'su', 'giu']) {
-        vicina = V.geometria.vicinoAllineato(v, V.geometria.normali(pagina.vignette), dir, V.geometria.tolleranzaGiunti(spazio));
-        if (vicina) break;
-      }
-      if (vicina) {
-        Object.assign(vicina, V.geometria.unione(vicina, v));
-        if (!vicina.scarti) delete vicina.scarti;
-      }
-      pagina.vignette.splice(pagina.vignette.indexOf(v), 1);
-      V.geometria.ordinaLettura(pagina.vignette);
+      const vicina = V.geometria.togli(pagina.vignette, v, spazio);
       return vicina ? vicina.id : null;
     });
     if (nuovaSelezione) V.seleziona(nuovaSelezione);
@@ -10231,6 +10745,7 @@ Vignetta.dati.modoSemplice = {
     $('pr-libera').hidden = !inc;
     $('pr-stacca').hidden = inc;
     $('pr-stacca-aiuto').hidden = inc;
+    $('pr-livelli-vignetta').hidden = !inc;
     $('pr-modo-angoli').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.valore === V.stato.modoAngoli)));
     $('pr-raddrizza-una').disabled = !V.geometria.obliqua(v);
     [['v', 'pr-dividi-v'], ['o', 'pr-dividi-o']].forEach(([asse, id]) => {
@@ -10497,7 +11012,7 @@ Vignetta.dati.modoSemplice = {
     }
   }
 
-  V.interfaccia = { init, avviso, avvisoInCoda, scegliImmagini, pannelloAperto, mostraPannello, aggiungiVignettaLibera };
+  V.interfaccia = { init, avviso, avvisoInCoda, avvisoStaccata, scegliImmagini, pannelloAperto, mostraPannello, aggiungiVignettaLibera };
 })(window.Vignetta);
 
 </script>
@@ -10567,6 +11082,7 @@ Vignetta.dati.modoSemplice = {
               if (copia) V.seleziona(copia);
             },
           }, t('proprieta.duplica')))),
+      V.appunti.gruppo(),
       h('div', { class: 'gruppo' },
         h('p', { class: 'gruppo-titolo' }, t('proprieta.allinea')),
         h('div', { class: 'fila-pulsanti' },
@@ -10754,6 +11270,15 @@ Vignetta.dati.modoSemplice = {
       class: 'btn btn-icona-bordo', 'aria-label': t('proprieta.' + chiave), title: t('proprieta.' + chiave),
       onclick: () => V.elementi.allineaMultipla(modo),
     });
+    // Con dentro delle vignette si possono solo spostare (trascinando) ed eliminare.
+    if (V.elementi.vignetteScelte(V.paginaAttiva()).length) {
+      return h('div', {},
+        h('p', { class: 'intestazione', id: 'mu-titolo' }),
+        h('div', { class: 'gruppo' },
+          btnIcona('elimina', { class: 'btn btn-elimina', onclick: V.elementi.eliminaMultipla }, t('gruppi.eliminaSelezione')),
+          h('p', { class: 'aiuto' }, t(V.tocco && V.tocco.attivo() ? 'gruppi.aiutoMultiplaVignetteTocco' : 'gruppi.aiutoMultiplaVignette'))),
+        V.appunti.gruppo());
+    }
     return h('div', {},
       h('p', { class: 'intestazione', id: 'mu-titolo' }),
       h('div', { class: 'gruppo' },
@@ -10765,11 +11290,18 @@ Vignetta.dati.modoSemplice = {
         h('div', { class: 'fila-pulsanti' }, allinea('su', 'allineaSu'), allinea('cy', 'allineaCy'), allinea('giu', 'allineaGiu'))),
       h('div', { class: 'gruppo' },
         btnIcona('elimina', { class: 'btn btn-elimina', onclick: V.elementi.eliminaMultipla }, t('gruppi.eliminaSelezione')),
-        h('p', { class: 'aiuto' }, t('gruppi.aiutoMultipla'))));
+        h('p', { class: 'aiuto' }, t('gruppi.aiutoMultipla'))),
+      V.appunti.gruppo());
   }
 
   function aggiornaMultipla() {
-    $('mu-titolo').textContent = t('gruppi.titoloMultipla', { n: V.stato.multipla.length });
+    const vignette = V.elementi.vignetteScelte(V.paginaAttiva()).length, elementi = V.stato.multipla.length - vignette;
+    $('mu-titolo').textContent = !vignette ? t('gruppi.titoloMultipla', { n: elementi })
+      : !elementi ? t('gruppi.titoloMultiplaVignette', { n: vignette })
+        : t('gruppi.titoloMultiplaMista', {
+          v: vignette === 1 ? t('gruppi.unaVignetta') : t('gruppi.nVignette', { n: vignette }),
+          e: elementi === 1 ? t('gruppi.unElemento') : t('gruppi.nElementi', { n: elementi }),
+        });
   }
 
   // Il pannello giusto per il tipo di elemento: immagini e gruppi qui, balloon, effetti e forme in pannello-testi.js.
@@ -11815,7 +12347,7 @@ Vignetta.dati.modoSemplice = {
     return b;
   }
 
-  function costruisciBarra(elm) {
+  function costruisciBarra(elm, conVignette) {
     const { h } = V.ui;
     barra.replaceChildren();
     const piu = () => pulsante(t('gruppi.selezionaPiu'), 'seleziona-piu', () => {
@@ -11823,16 +12355,24 @@ Vignetta.dati.modoSemplice = {
       barra.dataset.firma = '';
       aggiornaBarra();
     }, { testo: t('gruppi.selezionaPiuBreve'), 'aria-pressed': String(V.stato.aggiungiAllaSelezione) });
-    if (!elm) { // selezione multipla
-      barra.append(pulsante(t('gruppi.raggruppa'), 'raggruppa', V.elementi.raggruppa, { testo: t('gruppi.raggruppa') }), piu());
+    // Col tocco, Taglia, Copia e (se c'è qualcosa) Incolla stanno anche qui, prima di «Seleziona più».
+    const appunti = () => (V.tocco && V.tocco.attivo() ? [
+      pulsante(t('appunti.taglia'), 'taglia', () => V.appunti.taglia(), { 'data-appunti': 'taglia' }),
+      pulsante(t('appunti.copia'), 'copia', () => V.appunti.copia(), { 'data-appunti': 'copia' }),
+      ...(V.appunti.pieni() ? [pulsante(t('appunti.incolla'), 'incolla', () => V.appunti.incolla(), { 'data-appunti': 'incolla' })] : []),
+      h('span', { class: 'barra-separatore' }),
+    ] : []);
+    if (!elm) { // selezione multipla, o una vignetta sola (col tocco)
+      if (!conVignette) barra.append(pulsante(t('gruppi.raggruppa'), 'raggruppa', V.elementi.raggruppa, { testo: t('gruppi.raggruppa') }));
+      barra.append(...appunti(), piu());
       return;
     }
     if (elm.tipo === 'gruppo') {
-      barra.append(pulsante(t('gruppi.separa'), 'separa', V.elementi.separa, { testo: t('gruppi.separa') }), piu());
+      barra.append(pulsante(t('gruppi.separa'), 'separa', V.elementi.separa, { testo: t('gruppi.separa') }), ...appunti(), piu());
       return;
     }
     if (elm.tipo === 'immagine' || elm.tipo === 'forma') {
-      barra.append(piu());
+      barra.append(...appunti(), piu());
       return;
     }
     if (corrente) {
@@ -11856,26 +12396,30 @@ Vignetta.dati.modoSemplice = {
         });
       }, { testo: t(ha ? 'modifica.senzaCoda' : 'modifica.conCoda') }));
     }
-    barra.append(piu());
+    barra.append(...appunti(), piu());
   }
 
   function aggiornaBarra() {
     if (!barra) return;
     const pagina = V.paginaAttiva();
-    const multipla = V.stato.multipla.map((id) => V.trovaElemento(pagina, id)).filter(Boolean).map((r) => r.elemento);
-    const elm = multipla.length ? null : V.elementoSelezionato();
-    if ((!elm && !multipla.length) || document.body.dataset.trascinamento) {
+    const multipla = V.stato.multipla.length > 0;
+    const elm = multipla ? null : V.elementoSelezionato();
+    // Col tocco anche una vignetta sola ha la barra, con «Seleziona più»: così si scelgono più vignette.
+    const vignetta = !multipla && !elm && V.stato.selezione && !V.stato.modificaFoto && V.tocco && V.tocco.attivo()
+      ? pagina.vignette.find((v) => v.id === V.stato.selezione) : null;
+    if ((!elm && !multipla && !vignetta) || document.body.dataset.trascinamento) {
       V.sceltaFont.chiudiMenu(false);
       barra.hidden = true;
-      if (!elm && !multipla.length) V.stato.aggiungiAllaSelezione = false;
+      if (!elm && !multipla && !vignetta) V.stato.aggiungiAllaSelezione = false;
       return;
     }
+    const conVignette = !!vignetta || V.elementi.vignetteScelte(pagina).length > 0;
     const firma = elm
-      ? [elm.id, !!corrente, elm.coda ? 1 : 0, elm.forma, V.stato.aggiungiAllaSelezione].join(':')
-      : ['multipla', V.stato.aggiungiAllaSelezione].join(':');
+      ? [elm.id, !!corrente, elm.coda ? 1 : 0, elm.forma, V.stato.aggiungiAllaSelezione, V.appunti.pieni()].join(':')
+      : ['multipla', conVignette, V.stato.aggiungiAllaSelezione, V.appunti.pieni()].join(':');
     if (barra.dataset.firma !== firma) {
       barra.dataset.firma = firma;
-      costruisciBarra(elm);
+      costruisciBarra(elm, conVignette);
     }
     barra.hidden = false;
     if (elm && (elm.tipo === 'balloon' || elm.tipo === 'effetto')) {
@@ -11885,7 +12429,7 @@ Vignetta.dati.modoSemplice = {
     }
     // Sopra la selezione; se non c'è spazio, sotto.
     const m = $('tavola').getScreenCTM();
-    const q = elm ? V.elementi.riquadro(elm) : V.elementi.riquadroDi(multipla);
+    const q = elm ? V.elementi.riquadro(elm) : vignetta ? V.elementi.riquadroVignetta(vignetta) : V.elementi.riquadroSelezione(pagina);
     const tavolo = $('tavolo').getBoundingClientRect();
     barra.style.maxWidth = Math.max(160, tavolo.width - 8) + 'px'; // su una tavola stretta va a capo
     const r = barra.getBoundingClientRect();
@@ -11927,6 +12471,7 @@ Vignetta.dati.modoSemplice = {
       aggiornaBarra();
     });
     V.ascolta('cambiato', () => { posiziona(); aggiornaBarra(); });
+    V.ascolta('appunti', aggiornaBarra);
     window.addEventListener('resize', () => { posiziona(); aggiornaBarra(); });
     $('tavolo').addEventListener('scroll', () => { posiziona(); aggiornaBarra(); });
     // Mentre si trascina un elemento la barra si nasconde, poi torna al suo posto.
@@ -15044,7 +15589,7 @@ Vignetta.dati.modoSemplice = {
       ctx.drawImage(imgSfondo, (d.l - l) / 2, (d.a - a) / 2, l, a);
       ctx.restore();
     }
-    for (const v of V.geometria.normali(pagina.vignette).concat(pagina.vignette.filter((x) => x.incastonata))) {
+    for (const v of V.geometria.inOrdineDiDisegno(pagina.vignette)) {
       const forma = new Path2D(V.geometria.tracciato(v)); // anche le vignette oblique
       if (v.incastonata) {
         ctx.strokeStyle = pagina.sfondo || '#ffffff';
@@ -17251,6 +17796,8 @@ Vignetta.dati.modoSemplice = {
         h('button', { type: 'button', class: 'btn btn-allineato', id: 'pg-sfondo-tutte', onclick: sfondoATutte }, t('pagine.sfondoTutte')),
         gruppoSfondoImmagine()),
 
+      V.appunti.gruppo({ soloIncolla: true }),
+
       h('div', { class: 'gruppo' },
         h('p', { class: 'gruppo-titolo' }, t('pagine.vignette')),
         btnIcona('nuovo', { class: 'btn btn-allineato', id: 'pg-aggiungi-vignetta', onclick: () => V.interfaccia.aggiungiVignettaLibera() }, t('pagine.aggiungiVignetta')),
@@ -17376,10 +17923,62 @@ Vignetta.dati.modoSemplice = {
       h('span', { class: 'miniatura-pagina-foglio' }, h('img', { alt: '', src: voce ? voce.url : undefined, draggable: 'false' })),
       h('span', { class: 'miniatura-pagina-numero' }, String(i + 1)));
       collegaTrascinamento(b, i);
-      return b;
+      // Sulla pagina aperta, se non è l'unica, la × per eliminarla (con conferma) e il tasto Canc.
+      const corrente = i === V.stato.paginaCorrente && pagine.length > 1;
+      if (corrente) {
+        b.addEventListener('keydown', (e) => {
+          if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+          e.preventDefault();
+          e.stopPropagation(); // non deve eliminare anche l'elemento selezionato sulla tavola
+          chiediElimina(b.parentElement.querySelector('.miniatura-elimina'), i, true);
+        });
+      }
+      return h('div', { class: 'voce-pagina' }, b, corrente ? pulsanteElimina(i) : '');
     }));
     const corrente = elenco.querySelector('[aria-current="page"]');
     if (corrente) corrente.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  // --- Eliminare una pagina dalla fascia ---
+  // Il primo tocco sulla × chiede conferma («Eliminare?»); il secondo, entro quattro secondi, elimina.
+  // Dopo, un messaggio con «Annulla» rimette la pagina com'era.
+  function pulsanteElimina(i) {
+    const { btnIcona } = V.ui;
+    const b = btnIcona('chiudi', {
+      class: 'btn miniatura-elimina', 'aria-label': t('pagine.eliminaN', { n: i + 1 }), title: t('pagine.eliminaN', { n: i + 1 }),
+    });
+    b.addEventListener('click', () => chiediElimina(b, i));
+    b.addEventListener('keydown', (e) => {
+      if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+      e.preventDefault();
+      e.stopPropagation(); // come sulla miniatura: Canc qui riguarda solo la pagina
+      chiediElimina(b, i, true);
+    });
+    return b;
+  }
+
+  function chiediElimina(b, i, daTastiera) {
+    if (!b) return;
+    if (!b.classList.contains('conferma')) {
+      b.classList.add('conferma');
+      b.append(V.ui.h('span', { class: 'miniatura-elimina-testo' }, t('pagine.eliminaConferma')));
+      b.setAttribute('aria-label', t('pagine.eliminaConfermaAiuto', { n: i + 1 }));
+      if (daTastiera) b.focus(); // con la tastiera il secondo Canc arriva alla ×
+      clearTimeout(b.timer);
+      b.timer = setTimeout(() => {
+        b.classList.remove('conferma');
+        const s = b.querySelector('.miniatura-elimina-testo');
+        if (s) s.remove();
+        b.setAttribute('aria-label', t('pagine.eliminaN', { n: i + 1 }));
+      }, 4000);
+      return;
+    }
+    clearTimeout(b.timer);
+    V.pagine.elimina();
+    V.interfaccia.avviso(t('pagine.eliminata', { n: i + 1 }), {
+      etichetta: t('comandi.annulla'), azione: () => $('btn-annulla').click(),
+      durata: 2500, // breve, come i messaggi senza pulsante: il messaggio è corto, e Annulla resta comunque in alto nella barra
+    });
   }
 
   // Tocco: apre la pagina. Trascinamento in orizzontale: la sposta nella posizione di arrivo.
@@ -18115,6 +18714,7 @@ Vignetta.dati.modoSemplice = {
     await V.progetti.avvio();
     await V.font.init();
     V.interfaccia.init();
+    V.appunti.init();
     V.libreria.init();
     V.catalogo.init();
     V.semplice.init();
