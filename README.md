@@ -18,6 +18,11 @@ Con la versione 2.1 le vignette diventano più libere: si spostano con la foto e
 dentro, si staccano dalla griglia, si sovrappongono, si scelgono in tante insieme e si tagliano,
 copiano e incollano anche da una pagina all'altra.
 
+Con la versione 2.2 arrivano la copertina e la quarta di copertina, che vanno fino al bordo del
+foglio e non contano nel numero delle pagine. Si possono anche aprire due fumetti in due schede e
+copiare le vignette dall'uno all'altro, con le foto e i balloon; lo stesso fumetto invece si
+modifica in una scheda sola, così non si perde niente.
+
 ## Come si usa
 
 **Online:** apri [raefsky.github.io/vignetta](https://raefsky.github.io/vignetta/).

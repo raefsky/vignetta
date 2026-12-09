@@ -948,7 +948,8 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 .dialogo-esporta .dialogo { max-height: calc(100vh - 48px); overflow: auto; }
 .esp-pagine { border: 0; padding: 0; margin: 0; display: grid; gap: 2px; }
 .esp-pagine legend { padding: 0; margin-bottom: 4px; }
-.esp-intervallo { display: flex; gap: 12px; padding-left: 26px; }
+.esp-intervallo { display: flex; flex-wrap: wrap; gap: 12px; padding-left: 26px; }
+.esp-intervallo .nota { flex-basis: 100%; margin: 0; }
 .esp-intervallo[hidden] { display: none !important; }
 .esp-intervallo input { width: 64px; min-height: 36px; font: inherit; padding: 0 8px; }
 .esp-riepilogo { margin: 0; padding: 10px 12px 10px 28px; display: grid; gap: 2px; background: var(--superficie-2); border-radius: var(--raggio); font-size: 13px; }
@@ -1421,6 +1422,20 @@ html:not(.modo-semplice) .solo-semplice { display: none !important; }
 /* Modifica della foto dentro la vignetta (2.1): un contorno tratteggiato del colore di accento. */
 .contorno-modifica-foto { fill: none; stroke: var(--accento); stroke-width: 2px; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; pointer-events: none; }
 
+/* --- Un fumetto in una scheda sola (2.2): domanda e scheda ferma --- */
+.dialogo-schede .dialogo p, .velo-schede .dialogo p { margin: 0; line-height: 1.5; }
+.fila-schede { justify-content: flex-end; }
+.velo-schede { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.35); }
+:root[data-variante="scuro"] .velo-schede { background: rgba(0, 0, 0, 0.62); }
+.velo-schede-riquadro {
+  width: min(calc(440px * var(--scala-testo)), 100%);
+  border: var(--bordo-finestra); border-radius: var(--raggio-finestra);
+  background: var(--superficie); color: var(--testo); box-shadow: var(--ombra-pannello);
+}
+.avviso-progetti { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--accento-tenue); color: var(--testo); line-height: 1.5; }
+.avviso-progetti[hidden] { display: none; }
+.etichetta-altrove { color: var(--testo-tenue); }
+
 </style>
 </head>
 <body>
@@ -1662,7 +1677,7 @@ html:not(.modo-semplice) .solo-semplice { display: none !important; }
   'use strict';
   const V = (window.Vignetta = window.Vignetta || {});
 
-  V.versione = '2.1';
+  V.versione = '2.2';
   V.dati = V.dati || {};
   V.lingua = 'it';
 
@@ -1810,7 +1825,7 @@ Vignetta.dati.testi.it = {
     titolo: 'Informazioni su Vignetta',
     apri: 'Informazioni su Vignetta',
     piede: '© 2026 Roberto Lanza',
-    versione: 'Versione 2.1',
+    versione: 'Versione 2.2',
     autore: 'Vignetta è un progetto di Roberto Lanza, pensato per chi ha una storia da raccontare e le immagini per farlo. Possono essere foto, disegni fatti a mano o lavori creati con altri programmi: l’app non disegna, ma aiuta a montarli in pagina come un vero fumetto, con balloon, didascalie e il copione accanto.',
     licenza: 'Il codice e i disegni dell’app sono distribuiti con la licenza PolyForm Noncommercial 1.0.0. Si possono usare gratis per scopi non commerciali (uso personale, studio, scuole, enti di beneficenza, ricerca e pubblica amministrazione), copiare, modificare e condividere, conservando la licenza e l’avviso di copyright. Per un uso commerciale serve un accordo con l’autore. Il nome «Vignetta - Officina del Fumetto» e il logo restano riservati all’autore, e chi distribuisce una versione modificata deve darle un nome e un logo diversi.',
     privacy: 'Vignetta funziona senza internet e non invia nulla a nessuno. Non ci sono account né servizi esterni, e i fumetti restano nel tuo computer, nel browser o nei file .vgn che salvi tu.',
@@ -1920,6 +1935,8 @@ Vignetta.dati.testi.it = {
     scena: 'modifica la scena',
     aggiungiPagina: 'aggiungi una pagina',
     duplicaPagina: 'duplica la pagina',
+    aggiungiCopertina: 'aggiungi la copertina',
+    aggiungiQuarta: 'aggiungi la quarta di copertina',
     eliminaPagina: 'elimina la pagina',
     spostaPagina: 'sposta la pagina',
     impostaPagina: 'cambia le impostazioni di pagina',
@@ -1945,6 +1962,16 @@ Vignetta.dati.testi.it = {
     ripristina: 'ripristina una versione',
     scollega: 'scollega i balloon',
   },
+  schede: {
+    apertoAltrove: '«{titolo}» è aperto in un’altra scheda',
+    spiegazione: 'Un fumetto si modifica in una scheda sola, così non si perde niente. Se lavori qui, l’altra scheda salva quello che hai fatto e si ferma.',
+    lavoraQui: 'Lavora qui',
+    apriAltro: 'Apri un altro fumetto',
+    fermoTitolo: 'Questo fumetto ora è in un’altra scheda',
+    fermo: 'Il lavoro fatto qui è salvato. Per non perdere niente, il fumetto si modifica in una scheda sola: puoi riprenderlo qui quando vuoi.',
+    riprendi: 'Riprendi qui',
+    allAvvio: '«{titolo}» è già aperto in un’altra scheda. Scegli un altro fumetto o creane uno nuovo: così puoi lavorare a due fumetti insieme e copiare le vignette dall’uno all’altro.',
+  },
   progetti: {
     progetti: 'Progetti',
     mieiFumetti: 'I miei fumetti',
@@ -1967,6 +1994,8 @@ Vignetta.dati.testi.it = {
     aiutoElenco: 'Tutto si salva da solo in questo browser. Per conservare il lavoro al sicuro, o portarlo su un altro computer, salvalo anche in un file .vgn.',
     modificato: 'Modificato il {data}',
     apertoOra: 'Aperto ora',
+    apertoAltrove: 'Aperto in un’altra scheda',
+    apertoAltroveAiuto: 'È aperto in un’altra scheda: rinominalo o eliminalo da lì.',
     fileCollegato: 'File: {nome}',
     apriTitolo: 'Apri {titolo}',
     rinomina: 'Rinomina',
@@ -2214,10 +2243,22 @@ Vignetta.dati.testi.it = {
     paginaDi: 'Pagina {n} di {totale}',
     duplica: 'Duplica pagina',
     elimina: 'Elimina pagina',
-    eliminaN: 'Elimina la pagina {n}',
+    eliminaN: 'Elimina la {nome}',
     eliminaConferma: 'Eliminare?',
-    eliminaConfermaAiuto: 'Tocca di nuovo per eliminare la pagina {n}',
-    eliminata: 'Pagina {n} eliminata.',
+    eliminaConfermaAiuto: 'Tocca di nuovo per eliminare la {nome}',
+    eliminata: '{nome} eliminata.',
+    copertina: 'Copertina',
+    quarta: 'Quarta di copertina',
+    copertinaBreve: 'Cop.',
+    quartaBreve: 'Quarta',
+    copertine: 'Copertina e quarta',
+    aggiungiCopertina: 'Aggiungi la copertina',
+    aggiungiQuarta: 'Aggiungi la quarta di copertina',
+    vaiCopertina: 'Vai alla copertina',
+    vaiQuarta: 'Vai alla quarta di copertina',
+    aiutoCopertine: 'La copertina apre il fumetto e la quarta lo chiude, sul retro. L’immagine arriva fino al bordo del foglio, e le due pagine non contano nel numero delle pagine.',
+    aiutoCopertineWebtoon: 'Il webtoon è una striscia lunga da scorrere: non ha copertina né quarta.',
+    paginaCopertina: 'Questa pagina va fino al bordo del foglio e non conta nel numero delle pagine. Puoi spostarla come le altre.',
     spostaPrima: 'Sposta la pagina prima',
     spostaDopo: 'Sposta la pagina dopo',
     aiutoSposta: 'Oppure trascina le miniature in basso.',
@@ -2275,12 +2316,14 @@ Vignetta.dati.testi.it = {
     taglia: 'Taglia',
     copia: 'Copia',
     incolla: 'Incolla',
-    aiuto: 'Incolla anche su un’altra pagina: le vignette arrivano con la foto e i balloon che hanno dentro. Anche con Cmd o Ctrl + X, C e V.',
-    aiutoTocco: 'Incolla anche su un’altra pagina: le vignette arrivano con la foto e i balloon che hanno dentro.',
+    aiuto: 'Incolla anche su un’altra pagina o in un altro fumetto, pure aperto in un’altra scheda: le vignette arrivano con la foto e i balloon che hanno dentro. Anche con Cmd o Ctrl + X, C e V.',
+    aiutoTocco: 'Incolla anche su un’altra pagina o in un altro fumetto, pure aperto in un’altra scheda: le vignette arrivano con la foto e i balloon che hanno dentro.',
     aiutoPagina: 'Mette qui ciò che hai copiato o tagliato.',
-    copiato: 'Copiato: {cosa}. Vai sulla pagina che vuoi e scegli Incolla.',
-    tagliato: 'Tagliato: {cosa}. Vai sulla pagina che vuoi e scegli Incolla.',
+    copiato: 'Copiato: {cosa}. Vai sulla pagina che vuoi, anche in un altro fumetto, e scegli Incolla.',
+    tagliato: 'Tagliato: {cosa}. Vai sulla pagina che vuoi, anche in un altro fumetto, e scegli Incolla.',
     eCongiunzione: '{a} e {b}',
+    incollatoDa: 'Incollato da «{titolo}».',
+    incollatoDaFotoPerse: 'Incollato da «{titolo}», ma {n} foto non si leggono più: quelle vignette sono vuote.',
   },
   gruppi: {
     raggruppa: 'Raggruppa',
@@ -2630,6 +2673,7 @@ Vignetta.dati.testi.it = {
     pagine_tutte: 'Tutte',
     pagine_corrente: 'Solo la pagina aperta',
     pagine_intervallo: 'Un intervallo',
+    notaCopertine: 'I numeri sono quelli della storia. La copertina e la quarta non hanno numero: per averle scegli «Tutte», oppure aprile e scegli «Solo la pagina aperta».',
     da: 'da',
     a: 'a',
     risoluzione: 'Risoluzione',
@@ -3026,7 +3070,7 @@ Vignetta.dati.testi.it = {
   tavola: {
     modificaFotoAiuto: 'Trascina la foto per spostarla dentro la vignetta; con la rotellina o il cursore Zoom la ingrandisci. Doppio clic per finire.',
     modificaFotoAiutoTocco: 'Trascina la foto per spostarla dentro la vignetta; con il cursore Zoom nel pannello la ingrandisci. Doppio tocco per finire.',
-    etichetta: 'Tavola, pagina {n}',
+    etichetta: 'Tavola, {nome}',
     scena: 'Scena {n}',
     notaVuota: 'Scrivi la nota nel pannello a destra',
     vignetta: 'Vignetta {n}',
@@ -3645,6 +3689,8 @@ Vignetta.dati.modoSemplice = {
     'catalogo-titoloBalloon',
     // Proprietà, niente selezionato: la pagina (sfondo, duplica, elimina, sposta)
     'pagina-base',
+    // Copertina e quarta di copertina (2.2)
+    'copertine',
     // Proprietà della vignetta
     'vignetta-foto', 'vignetta-bordo',
     // Proprietà del balloon
@@ -4533,7 +4579,10 @@ Vignetta.dati.modoSemplice = {
                  vignette: [ { id, x, y, l, a, bordo: { spessore, colore }, raggio, immagine? } ],
                  elementi: [ ... ] } ]   // elementi liberi sopra le vignette, dal basso verso l'alto (vedi elementi.js)
    }
-   x, y = angolo in alto a sinistra; l = larghezza; a = altezza. */
+   x, y = angolo in alto a sinistra; l = larghezza; a = altezza.
+   Campo facoltativo della pagina (dalla 2.2): copertina: 'fronte' | 'retro', per la copertina e la quarta
+   di copertina. Vanno al vivo (senza margini) e non contano nella numerazione; i file senza il campo
+   non cambiano, e una versione vecchia apre la copertina come una pagina qualunque. */
 (function (V) {
   'use strict';
 
@@ -4551,7 +4600,12 @@ Vignetta.dati.modoSemplice = {
   // uguali su tutti i lati («margine»), uno per lato, oppure per la rilegatura, con alto, basso, interno ed
   // esterno: l'interno sta verso la piega del libro, quindi a sinistra sulle pagine di destra e a destra su
   // quelle di sinistra. La prima pagina è una pagina di destra; nei fumetti letti da destra a sinistra è di sinistra.
+  // «indice» è il numero della pagina oppure il suo posto (vedi posto()): le copertine non hanno margini.
   function margini(impostazioniPagina, indice) {
+    if (indice && typeof indice === 'object') {
+      if (indice.copertina) return { alto: 0, basso: 0, sx: 0, dx: 0 };
+      indice = indice.numero;
+    }
     const m = impostazioniPagina.margine;
     const M = impostazioniPagina.margini;
     if (!M || !M.modo || M.modo === 'uguali') return { alto: m, basso: m, sx: m, dx: m };
@@ -4560,7 +4614,16 @@ Vignetta.dati.modoSemplice = {
     return { alto: M.alto, basso: M.basso, sx: diDestra ? M.interno : M.esterno, dx: diDestra ? M.esterno : M.interno };
   }
 
-  // L'area dentro i margini, dove stanno le vignette. «indice» è la pagina (conta solo per la rilegatura).
+  // Il posto di una pagina nel fumetto: se è una copertina, e quante pagine della storia la precedono.
+  // Le copertine non contano: la prima pagina della storia resta la numero 1, ed è di destra con la rilegatura.
+  function posto(pagine, i) {
+    let numero = 0;
+    for (let k = 0; k < i && k < pagine.length; k++) if (!pagine[k].copertina) numero++;
+    return { copertina: (pagine[i] && pagine[i].copertina) || null, numero };
+  }
+
+  // L'area dentro i margini, dove stanno le vignette. «indice» è la pagina o il suo posto (conta per la
+  // rilegatura e per le copertine).
   function areaUtile(impostazioniPagina, indice) {
     const d = dimensioni(impostazioniPagina);
     const m = margini(impostazioniPagina, indice);
@@ -4700,7 +4763,16 @@ Vignetta.dati.modoSemplice = {
     return progetto;
   }
 
-  V.modello = { VERSIONE_FORMATO, dimensioni, margini, areaUtile, generaVignette, copiaVignetta, nuovaPagina, nuovoProgetto, nuovaIncastonata, nuovaLibera };
+  // Una copertina (tipo 'fronte') o una quarta di copertina ('retro'): una sola vignetta al vivo, senza bordo,
+  // per un'immagine a tutta pagina.
+  function nuovaCopertina(impostazioniPagina, tipo) {
+    const pagina = nuovaPagina(impostazioniPagina, 'singola', { copertina: tipo, numero: 0 });
+    pagina.copertina = tipo;
+    pagina.vignette.forEach((v) => { v.bordo.spessore = 0; v.raggio = 0; });
+    return pagina;
+  }
+
+  V.modello = { VERSIONE_FORMATO, dimensioni, margini, posto, areaUtile, nuovaCopertina, generaVignette, copiaVignetta, nuovaPagina, nuovoProgetto, nuovaIncastonata, nuovaLibera };
 })(window.Vignetta);
 
 </script>
@@ -5198,6 +5270,8 @@ Vignetta.dati.modoSemplice = {
 // moduli/pagine.js
 /* pagine.js: più pagine e impostazioni di pagina.
    - Pagine: vai a, aggiungi, duplica, elimina, sposta (anche trascinando le miniature in basso).
+   - Copertina e quarta di copertina (dalla 2.2): al vivo, fuori dalla numerazione, una per tipo;
+     si spostano e si eliminano come le altre pagine.
    - Formato, orientamento, margini, spazio tra le vignette: cambiandoli, vignette ed elementi
      di tutte le pagine si adattano, senza perdere nulla. Tutto passa da annulla e ripeti. */
 (function (V) {
@@ -5232,31 +5306,95 @@ Vignetta.dati.modoSemplice = {
     });
   }
 
+  // Dove va una pagina nuova: dopo quella aperta, ma prima della quarta di copertina se si è lì.
+  function postoNuova() {
+    const i = V.stato.paginaCorrente;
+    return V.paginaAttiva().copertina === 'retro' ? i : i + 1;
+  }
+
   function aggiungi() {
-    const dopo = V.stato.paginaCorrente + 1;
+    const dopo = postoNuova();
     V.storia.esegui(t('azioni.aggiungiPagina'), (p) => {
       const attuale = p.pagine[V.stato.paginaCorrente];
-      const primaIds = p.pagine.map((x) => x.id);
-      p.pagine.splice(dopo, 0, V.modello.nuovaPagina(p.pagina, attuale.modello || V.dati.modelloPredefinito, dopo));
-      riallineaRilegatura(p, primaIds);
+      const prima = posti(p);
+      // Una copertina ha una vignetta sola: la pagina nuova prende il modello predefinito.
+      const modello = (!attuale.copertina && attuale.modello) || V.dati.modelloPredefinito;
+      const nuova = V.modello.nuovaPagina(p.pagina, modello, V.modello.posto(p.pagine.slice(0, dopo).concat([{}]), dopo));
+      p.pagine.splice(dopo, 0, nuova);
+      riallineaRilegatura(p, prima);
     });
     vaiAForzato(dopo);
   }
 
+  // La copia di una copertina diventa una pagina della storia: le copertine sono una per tipo.
   function duplica() {
-    const dopo = V.stato.paginaCorrente + 1;
+    const dopo = postoNuova();
     V.storia.esegui(t('azioni.duplicaPagina'), (p) => {
       const copia = JSON.parse(JSON.stringify(p.pagine[V.stato.paginaCorrente]));
       nuoviIdPagina(copia);
-      const primaIds = p.pagine.map((x) => x.id);
+      delete copia.copertina;
+      const prima = posti(p);
+      const A = V.modello.areaUtile(p.pagina, prima.get(p.pagine[V.stato.paginaCorrente].id));
       p.pagine.splice(dopo, 0, copia);
-      riallineaRilegatura(p, primaIds); // le pagine dopo scalano di un posto
-      // La copia nasce dalla pagina aperta ma sta nel posto dopo: con la rilegatura passa all'altro lato.
-      const A = V.modello.areaUtile(p.pagina, V.stato.paginaCorrente), B = V.modello.areaUtile(p.pagina, dopo);
+      riallineaRilegatura(p, prima); // le pagine dopo scalano di un posto
+      // La copia nasce dalla pagina aperta ma sta in un altro posto: con la rilegatura può passare
+      // all'altro lato, e la copia di una copertina prende i margini.
+      const B = V.modello.areaUtile(p.pagina, V.modello.posto(p.pagine, dopo));
       if (!stessaArea(A, B)) rimappaPagina(copia, A, B, p.pagina.spazio);
     });
     vaiAForzato(dopo);
   }
+
+  // --- Copertina ('fronte') e quarta di copertina ('retro') ---
+  const copertinaDi = (tipo) => V.stato.progetto.pagine.findIndex((p) => p.copertina === tipo);
+  // Nel webtoon non ci sono copertine: la pagina è una striscia lunga.
+  const copertinePossibili = () => !V.dati.formatiPagina[V.stato.progetto.pagina.formato].lunghezza;
+
+  // Aggiunge la copertina all'inizio o la quarta alla fine; se c'è già, la apre.
+  function aggiungiCopertina(tipo) {
+    if (copertinaDi(tipo) >= 0) { vaiA(copertinaDi(tipo)); return; }
+    if (!copertinePossibili()) return;
+    V.storia.esegui(t(tipo === 'fronte' ? 'azioni.aggiungiCopertina' : 'azioni.aggiungiQuarta'), (p) => {
+      const pagina = V.modello.nuovaCopertina(p.pagina, tipo);
+      if (tipo === 'fronte') titoloDiCopertina(p, pagina);
+      // Le copertine non contano per la rilegatura: le altre pagine restano dal loro lato.
+      if (tipo === 'fronte') p.pagine.unshift(pagina); else p.pagine.push(pagina);
+    });
+    vaiAForzato(copertinaDi(tipo));
+  }
+
+  // Un titolo grande in alto, da riscrivere con doppio clic: il titolo del fumetto, se l'ha già.
+  function titoloDiCopertina(progetto, pagina) {
+    const d = V.modello.dimensioni(progetto.pagina);
+    const titolo = V.balloon.nuovoEffetto(d.l / 2, d.a * 0.13);
+    const generico = !progetto.titolo || progetto.titolo === 'Senza titolo' || progetto.titolo === t('progetti.senzaTitolo');
+    const nome = generico ? t('formatiFumetto.copertina.titoloDiProva') : progetto.titolo;
+    Object.assign(titolo, {
+      ruolo: 'titolo', l: V.arrotonda(d.l * 0.84), a: V.arrotonda(d.a * 0.14), rotazione: 0, fondo: 'nessuno',
+      testo: [{ t: nome, b: false, i: false }],
+      colori: { riempimento: '#ffffff', contorno: '#111111', fondo: '#e63946' }, spessore: 1.4,
+    });
+    pagina.elementi.push(titolo);
+  }
+
+  // --- Nomi e numeri delle pagine: le copertine non contano ---
+  // Il nome con la maiuscola: «Pagina 3», «Copertina», «Quarta di copertina».
+  function nome(i, progetto) {
+    const pagine = (progetto || V.stato.progetto).pagine;
+    const pg = pagine[i];
+    if (pg && pg.copertina) return t(pg.copertina === 'fronte' ? 'pagine.copertina' : 'pagine.quarta');
+    return t('pagine.vaiA', { n: V.modello.posto(pagine, i).numero + 1 });
+  }
+  // Il nome dentro una frase: «pagina 3», «copertina».
+  const nomeMinuscolo = (i, progetto) => { const n = nome(i, progetto); return n.charAt(0).toLowerCase() + n.slice(1); };
+  // Sulla miniatura: il numero, oppure una parola breve per le copertine.
+  function numeroBreve(i, progetto) {
+    const pagine = (progetto || V.stato.progetto).pagine;
+    const pg = pagine[i];
+    if (pg && pg.copertina) return t(pg.copertina === 'fronte' ? 'pagine.copertinaBreve' : 'pagine.quartaBreve');
+    return String(V.modello.posto(pagine, i).numero + 1);
+  }
+  const pagineDellaStoria = () => V.stato.progetto.pagine.filter((p) => !p.copertina).length;
 
   function elimina() {
     if (V.stato.progetto.pagine.length <= 1) return;
@@ -5265,9 +5403,9 @@ Vignetta.dati.modoSemplice = {
     V.stato.selezione = null;
     V.stato.multipla = [];
     V.storia.esegui(t('azioni.eliminaPagina'), (p) => {
-      const primaIds = p.pagine.map((x) => x.id);
+      const prima = posti(p);
       p.pagine.splice(i, 1);
-      riallineaRilegatura(p, primaIds);
+      riallineaRilegatura(p, prima);
     });
     vaiAForzato(Math.min(i, V.stato.progetto.pagine.length - 1));
   }
@@ -5279,10 +5417,10 @@ Vignetta.dati.modoSemplice = {
     if (da === a) return;
     const idAperta = V.paginaAttiva().id;
     V.storia.esegui(t('azioni.spostaPagina'), (p) => {
-      const primaIds = p.pagine.map((x) => x.id);
+      const prima = posti(p);
       const [pagina] = p.pagine.splice(da, 1);
       p.pagine.splice(a, 0, pagina);
-      riallineaRilegatura(p, primaIds);
+      riallineaRilegatura(p, prima);
     });
     vaiAForzato(V.stato.progetto.pagine.findIndex((x) => x.id === idAperta));
   }
@@ -5332,21 +5470,28 @@ Vignetta.dati.modoSemplice = {
   // Adatta tutte le pagine dalle impostazioni vecchie alle nuove; tocca solo quelle la cui area è cambiata.
   function rimappa(progetto, vecchie, nuove) {
     progetto.pagine.forEach((pagina, i) => {
-      const A = V.modello.areaUtile(vecchie, i), B = V.modello.areaUtile(nuove, i);
+      const dove = V.modello.posto(progetto.pagine, i);
+      const A = V.modello.areaUtile(vecchie, dove), B = V.modello.areaUtile(nuove, dove);
       if (!stessaArea(A, B)) rimappaPagina(pagina, A, B, nuove.spazio);
     });
   }
 
   const areaCambiata = (progetto, vecchie, nuove) =>
-    progetto.pagine.some((_, i) => !stessaArea(V.modello.areaUtile(vecchie, i), V.modello.areaUtile(nuove, i)));
+    progetto.pagine.some((_, i) => {
+      const dove = V.modello.posto(progetto.pagine, i);
+      return !stessaArea(V.modello.areaUtile(vecchie, dove), V.modello.areaUtile(nuove, dove));
+    });
+
+  // Il posto di ogni pagina (id → posto), da guardare prima di cambiare l'ordine.
+  const posti = (progetto) => new Map(progetto.pagine.map((x, i) => [x.id, V.modello.posto(progetto.pagine, i)]));
 
   // Con la rilegatura una pagina che cambia posto può passare da destra a sinistra: i suoi margini
-  // interno ed esterno si scambiano e le vignette seguono. «primaIds» è l'ordine delle pagine prima.
-  function riallineaRilegatura(progetto, primaIds) {
+  // interno ed esterno si scambiano e le vignette seguono. «prima» sono i posti di prima (vedi posti()).
+  function riallineaRilegatura(progetto, prima) {
     progetto.pagine.forEach((pagina, j) => {
-      const i = primaIds.indexOf(pagina.id);
-      if (i < 0 || i % 2 === j % 2) return;
-      const A = V.modello.areaUtile(progetto.pagina, i), B = V.modello.areaUtile(progetto.pagina, j);
+      const i = prima.get(pagina.id);
+      if (!i) return;
+      const A = V.modello.areaUtile(progetto.pagina, i), B = V.modello.areaUtile(progetto.pagina, V.modello.posto(progetto.pagine, j));
       if (!stessaArea(A, B)) rimappaPagina(pagina, A, B, progetto.pagina.spazio);
     });
   }
@@ -5427,7 +5572,8 @@ Vignetta.dati.modoSemplice = {
     allargaGiunto(g, Math.min(voluto, g.varco + 2 * Math.max(0, cedibile)), perId);
   }
 
-  V.pagine = { vaiA, aggiungi, duplica, elimina, sposta, impostaPagina, impostaLettura, rimappa, correggiSpazi, giuntoDi, impostaSpazioSingolo };
+  V.pagine = { vaiA, aggiungi, duplica, elimina, sposta, aggiungiCopertina, copertinaDi, copertinePossibili, titoloDiCopertina,
+    nome, nomeMinuscolo, numeroBreve, pagineDellaStoria, impostaPagina, impostaLettura, rimappa, correggiSpazi, giuntoDi, impostaSpazioSingolo };
 })(window.Vignetta);
 
 </script>
@@ -5831,7 +5977,7 @@ Vignetta.dati.modoSemplice = {
   }
 
   function nuovaImmagineLibera(voce, x, y, larghezza) {
-    const area = V.modello.areaUtile(V.stato.progetto.pagina, V.stato.paginaCorrente);
+    const area = V.modello.areaUtile(V.stato.progetto.pagina, V.modello.posto(V.stato.progetto.pagine, V.stato.paginaCorrente));
     const l = larghezza || Math.min(LARGHEZZA_INIZIALE, area.l);
     return {
       id: V.nuovoId('el'), tipo: 'immagine', idArchivio: voce.id,
@@ -5966,7 +6112,7 @@ Vignetta.dati.modoSemplice = {
 
   // Allinea all'area dentro i margini della pagina, tenendo conto della rotazione.
   function allinea(el, modo) {
-    const a = V.modello.areaUtile(V.stato.progetto.pagina, V.stato.paginaCorrente);
+    const a = V.modello.areaUtile(V.stato.progetto.pagina, V.modello.posto(V.stato.progetto.pagine, V.stato.paginaCorrente));
     const d = scostamento(riquadro(el), { x1: a.x, y1: a.y, x2: a.x + a.l, y2: a.y + a.a }, modo);
     sposta(el, d.x, d.y);
   }
@@ -7299,7 +7445,7 @@ Vignetta.dati.modoSemplice = {
     if (!pg.piano || !pg.piano.scene.length) return null;
     const scene = pg.piano.scene;
     const scelta = modelloPer(progetto, scene.length);
-    const vignette = V.modello.generaVignette(scelta.modello, progetto.pagina, indice);
+    const vignette = V.modello.generaVignette(scelta.modello, progetto.pagina, V.modello.posto(progetto.pagine, indice));
     V.geometria.ordinaLettura(vignette, progetto.pagina.lettura);
     pg.vignette = vignette;
     pg.modello = scelta.id;
@@ -7400,7 +7546,7 @@ Vignetta.dati.modoSemplice = {
       elenco.forEach((p) => out.push({ k: 'personaggio', nome: p.nome, note: (p.note || '').trim().replace(/\n/g, ' ') }));
     }
     progetto.pagine.forEach((pg, i) => {
-      out.push({ k: 'sezione', testo: t('copione.pagina', { n: i + 1 }) });
+      out.push({ k: 'sezione', testo: V.pagine.nome(i, progetto) });
       nota(pg.nota);
       if (pg.piano) {
         pg.piano.scene.forEach((sc, k) => scena(k + 1, sc.inquadratura, sc.descrizione, sc.nota,
@@ -7537,9 +7683,13 @@ Vignetta.dati.modoSemplice = {
         el.colori = coloriForma(el.forma, s);
       }
     };
+    const d = V.modello.dimensioni(progetto.pagina);
+    // Sulle copertine la vignetta a tutta pagina resta senza bordo: va al vivo.
+    const alVivo = (p, v) => p.copertina && v.x <= 0.5 && v.y <= 0.5 && v.x + v.l >= d.l - 0.5 && v.y + v.a >= d.a - 0.5;
     progetto.pagine.forEach((p) => {
       p.sfondo = s.carta;
       p.vignette.forEach((v) => {
+        if (alVivo(p, v)) return;
         v.bordo = { spessore: s.vignetta.spessore, colore: s.vignetta.colore };
         v.raggio = s.vignetta.raggio;
       });
@@ -7957,7 +8107,8 @@ Vignetta.dati.modoSemplice = {
       }
       if (el.tipo === 'gruppo') el.figli.forEach((f) => visita(f, n));
     };
-    progetto.pagine.forEach((p, i) => (p.elementi || []).forEach((el) => visita(el, i + 1)));
+    // Le pagine con i numeri della storia; le copertine con il loro nome.
+    progetto.pagine.forEach((p, i) => (p.elementi || []).forEach((el) => visita(el, V.pagine.numeroBreve(i, progetto))));
     return [...mancanti.values()].map((m) => ({ codice: m.codice, pagine: [...m.pagine], elementi: m.elementi }));
   }
 
@@ -8161,6 +8312,19 @@ Vignetta.dati.modoSemplice = {
   function formaVignetta(v, attributi) {
     if (V.geometria.obliqua(v)) return el('path', Object.assign({ d: V.geometria.tracciato(v) }, attributi));
     return el('rect', Object.assign({ x: v.x, y: v.y, width: v.l, height: v.a, rx: v.raggio || 0 }, attributi));
+  }
+
+  // Il contorno tratteggiato di una vignetta senza bordo. Se la vignetta arriva al bordo del foglio (come
+  // sulle copertine al vivo) il contorno rientra un poco da quel lato, altrimenti si confonde con il foglio.
+  const RIENTRO_GUIDA = 2.5; // mm
+  function contornoGuida(v, progetto) {
+    const attributi = { class: 'contorno-guida solo-schermo' };
+    if (V.geometria.obliqua(v)) return formaVignetta(v, attributi);
+    const d = V.modello.dimensioni(progetto.pagina);
+    const sx = v.x <= 0.5 ? RIENTRO_GUIDA : 0, su = v.y <= 0.5 ? RIENTRO_GUIDA : 0;
+    const dx = v.x + v.l >= d.l - 0.5 ? RIENTRO_GUIDA : 0, giu = v.y + v.a >= d.a - 0.5 ? RIENTRO_GUIDA : 0;
+    if (!sx && !su && !dx && !giu) return formaVignetta(v, attributi);
+    return el('rect', Object.assign({ x: v.x + sx, y: v.y + su, width: Math.max(1, v.l - sx - dx), height: Math.max(1, v.a - su - giu), rx: v.raggio || 0 }, attributi));
   }
 
   function init() {
@@ -8551,7 +8715,7 @@ Vignetta.dati.modoSemplice = {
 
   // La nota sotto una vignetta dello storyboard, nello spazio libero fino alla vignetta sotto.
   function notaScena(v, i, pagina, progetto) {
-    const area = V.modello.areaUtile(progetto.pagina, progetto.pagine.indexOf(pagina));
+    const area = V.modello.areaUtile(progetto.pagina, V.modello.posto(progetto.pagine, progetto.pagine.indexOf(pagina)));
     let fondo = area.y + area.a;
     pagina.vignette.forEach((w) => {
       if (w !== v && w.y >= v.y + v.a && w.x < v.x + v.l && w.x + w.l > v.x) fondo = Math.min(fondo, w.y);
@@ -8868,7 +9032,7 @@ Vignetta.dati.modoSemplice = {
     const idFuoco = attivo && svg.contains(attivo) ? attivo.getAttribute('data-id') : null;
 
     svg.setAttribute('viewBox', `0 0 ${d.l} ${d.a}`);
-    svg.setAttribute('aria-label', V.t('tavola.etichetta', { n: V.stato.paginaCorrente + 1 }));
+    svg.setAttribute('aria-label', V.t('tavola.etichetta', { nome: V.pagine.nomeMinuscolo(V.stato.paginaCorrente) }));
 
     const { defs, contenuto, livelloElementi } = costruisci(progetto, pagina);
     const trovato = V.stato.selezione && V.trovaElemento(pagina, V.stato.selezione);
@@ -8926,7 +9090,7 @@ Vignetta.dati.modoSemplice = {
         }));
       } else {
         // Vignetta senza bordo: un contorno tratteggiato solo a schermo, per vederla mentre si lavora.
-        contenuto.append(formaVignetta(v, { class: 'contorno-guida solo-schermo' }));
+        contenuto.append(contornoGuida(v, progetto));
       }
     });
     // Storyboard: sotto ogni vignetta l'inquadratura e la descrizione della scena.
@@ -9192,7 +9356,7 @@ Vignetta.dati.modoSemplice = {
   // Agisce su v (x, y, l, a) e mette in info.agganci le linee da disegnare.
   function aggancia(v, info, lati) {
     const progetto = V.stato.progetto, pagina = V.paginaAttiva();
-    const area = V.modello.areaUtile(progetto.pagina, V.stato.paginaCorrente), d = V.modello.dimensioni(progetto.pagina);
+    const area = V.modello.areaUtile(progetto.pagina, V.modello.posto(progetto.pagine, V.stato.paginaCorrente)), d = V.modello.dimensioni(progetto.pagina);
     const sp = progetto.pagina.spazio, soglia = px(8);
     const altre = pagina.vignette.filter((w) => w.id !== v.id).map((w) => {
       const p = V.geometria.punti(w);
@@ -9535,7 +9699,7 @@ Vignetta.dati.modoSemplice = {
         info.limiti = V.geometria.limitiGiunto(info.giunto, info.originali);
       } else {
         const v = vignettaDi(info.id);
-        info.limiti = V.geometria.limitiLato(v, info.lato, V.geometria.normali(pagina.vignette), V.modello.areaUtile(progetto.pagina, V.stato.paginaCorrente), progetto.pagina.spazio);
+        info.limiti = V.geometria.limitiLato(v, info.lato, V.geometria.normali(pagina.vignette), V.modello.areaUtile(progetto.pagina, V.modello.posto(progetto.pagine, V.stato.paginaCorrente)), progetto.pagina.spazio);
       }
     }
     info.inizio = puntoMm(e);
@@ -9902,20 +10066,29 @@ Vignetta.dati.modoSemplice = {
 </script>
 <script>
 // moduli/appunti.js
-/* appunti.js: taglia, copia e incolla vignette ed elementi, anche da una pagina all'altra.
-   Gli appunti stanno nell'app (non in quelli del computer) e valgono per il fumetto aperto: le foto
-   si ritrovano solo nel fumetto da cui vengono. Una vignetta porta con sé la foto e gli elementi che
-   stanno dentro (come quando si sposta); incollata è sempre libera, sopra le altre. */
+/* appunti.js: taglia, copia e incolla vignette ed elementi, da una pagina all'altra e (dalla 2.2) da un
+   fumetto all'altro, anche aperti in due schede dello stesso browser.
+   Gli appunti stanno nell'app (non in quelli del computer). Una vignetta porta con sé la foto e gli elementi
+   che stanno dentro (come quando si sposta); incollata è sempre libera, sopra le altre.
+   Per gli altri fumetti e le altre schede gli appunti si scrivono anche nell'archivio del browser, con le foto,
+   i font aggiunti e i personaggi che servono: incollando in un altro fumetto arrivano anche quelli. Le vignette
+   tengono il loro aspetto; se non stanno nella pagina di arrivo si rimpiccioliscono. Valgono un giorno. */
 (function (V) {
   'use strict';
 
   const t = (k, p) => V.t(k, p);
   const SCARTO = 8; // mm: di quanto si sposta ciò che si incolla sulla pagina dove c'è già l'originale
+  const CHIAVE = 'appunti';               // nell'archivio del browser (impostazioni)
+  const SEGNALE = 'vignetta.appunti';     // in localStorage: cambia a ogni copia e avvisa le altre schede
+  const DURATA = 24 * 60 * 60 * 1000;     // gli appunti condivisi valgono un giorno
 
-  // { progetto, vignette: [...], elementi: [...], origine: { pagina, ids } , volte: Map(idPagina → incollati) }
+  // { progetto, titolo, quando, vignette: [...], elementi: [...], personaggi: [...], origine: { pagina, ids },
+  //   volte: Map(idPagina → incollati), immagini?: [...], font?: [...] }
+  // «immagini» e «font» ci sono solo negli appunti arrivati dall'archivio (copiati in un altro fumetto o scheda).
   let appunti = null;
 
-  const pieni = () => !!(appunti && V.stato.progetto && appunti.progetto === V.stato.progetto.id);
+  const pieni = () => !!(appunti && V.stato.progetto);
+  const daAltroFumetto = () => !!(appunti && V.stato.progetto && appunti.progetto !== V.stato.progetto.id);
 
   // Ciò che è selezionato: vignette, elementi scelti e quelli che stanno nelle vignette scelte.
   function raccogli() {
@@ -9934,6 +10107,8 @@ Vignetta.dati.modoSemplice = {
     const ordine = (pagina.elementi || []);
     appunti = {
       progetto: V.stato.progetto.id,
+      titolo: V.stato.progetto.titolo,
+      quando: Date.now(),
       vignette: V.geometria.inOrdineDiDisegno(pagina.vignette).filter((v) => scelti.vignette.includes(v.id)).map((v) => JSON.parse(JSON.stringify(v))),
       // Gli elementi nell'ordine dei livelli, così incollati restano uno sopra l'altro come prima.
       elementi: scelti.elementi.map((id) => V.trovaElemento(pagina, id).elemento)
@@ -9941,7 +10116,73 @@ Vignetta.dati.modoSemplice = {
       origine: { pagina: pagina.id, ids: [...scelti.vignette, ...scelti.elementi] },
       volte: new Map(),
     };
+    // I personaggi citati dai balloon copiati: servono se si incolla in un altro fumetto.
+    const citati = new Set();
+    const visita = (el) => { if (el.personaggio) citati.add(el.personaggio); if (el.tipo === 'gruppo') el.figli.forEach(visita); };
+    appunti.elementi.forEach(visita);
+    appunti.personaggi = (V.stato.progetto.personaggi || []).filter((p) => citati.has(p.id)).map((p) => JSON.parse(JSON.stringify(p)));
     V.annuncia('appunti');
+    // Senza archivio gli appunti valgono solo in questa scheda.
+    appunti.scrittura = condividi(appunti).catch(() => {});
+  }
+
+  // --- Appunti per gli altri fumetti e le altre schede ---
+
+  // Le foto (anche delle immagini libere) e i font aggiunti che servono a ciò che è negli appunti.
+  function cosaServe(a) {
+    const finta = { pagina: {}, pagine: [{ vignette: a.vignette, elementi: a.elementi }] };
+    return { immagini: [...V.formatoFile.immaginiUsate(finta)], font: [...V.font.usatiDa(finta)] };
+  }
+
+  async function condividi(a) {
+    if (!V.deposito.disponibile()) return;
+    const serve = cosaServe(a);
+    const immagini = serve.immagini.map((id) => V.archivio.voce(id)).filter(Boolean).map((v) => ({
+      id: v.id, nome: v.nome, tipo: v.tipo, larghezza: v.larghezza, altezza: v.altezza, originale: v.originale, anteprima: v.anteprima,
+    }));
+    const font = serve.font.map((c) => V.font.recDi(c)).filter(Boolean).map((r) => ({ id: r.id, nome: r.nome, famiglia: r.famiglia, tipo: r.tipo, dati: r.dati }));
+    const dati = { progetto: a.progetto, titolo: a.titolo, quando: a.quando, vignette: a.vignette, elementi: a.elementi, personaggi: a.personaggi, origine: a.origine };
+    await V.deposito.impostaImpostazione(CHIAVE, { dati, immagini, font });
+    if (appunti !== a) return; // nel frattempo si è copiato altro
+    try { localStorage.setItem(SEGNALE, String(a.quando)); } catch (e) { /* le altre schede non lo sapranno subito */ }
+  }
+
+  // Legge gli appunti dall'archivio (copiati in un'altra scheda, o prima di aprire questo fumetto).
+  async function leggiCondivisi() {
+    if (!V.deposito.disponibile()) return;
+    let rec = null;
+    try { rec = await V.deposito.impostazione(CHIAVE); } catch (e) { return; }
+    if (!rec || !rec.dati || Date.now() - rec.dati.quando > DURATA) return;
+    if (appunti && appunti.quando >= rec.dati.quando) return; // quelli di questa scheda sono più recenti
+    appunti = Object.assign({}, rec.dati, { volte: new Map(), immagini: rec.immagini || [], font: rec.font || [] });
+    V.annuncia('appunti');
+  }
+
+  // Prima di incollare in un altro fumetto: le foto nell'archivio del fumetto aperto, i font, i personaggi.
+  // Restituisce quante foto non è stato possibile leggere.
+  async function preparaArrivo() {
+    if (!appunti.immagini) await leggiTutto();
+    let perse = 0;
+    for (const im of appunti.immagini || []) {
+      if (V.archivio.voce(im.id)) continue;
+      try {
+        await V.archivio.aggiungiConId(im.id, im.originale, im.nome, im.tipo, im.anteprima, { larghezza: im.larghezza, altezza: im.altezza });
+      } catch (e) {
+        try { await V.archivio.aggiungiConId(im.id, im.anteprima, im.nome, (im.anteprima && im.anteprima.type) || im.tipo); } catch (e2) { perse++; }
+      }
+    }
+    if ((appunti.font || []).length) await V.font.daFileProgetto(appunti.font, { silenzioso: true });
+    return perse;
+  }
+
+  // Gli appunti copiati in questa scheda non hanno foto e font a parte: si prendono dall'archivio.
+  async function leggiTutto() {
+    if (appunti.scrittura) await appunti.scrittura;
+    let rec = null;
+    try { rec = await V.deposito.impostazione(CHIAVE); } catch (e) { rec = null; }
+    const stessi = rec && rec.dati && rec.dati.quando === appunti.quando;
+    appunti.immagini = stessi ? rec.immagini || [] : [];
+    appunti.font = stessi ? rec.font || [] : [];
   }
 
   function copia() {
@@ -9982,6 +10223,50 @@ Vignetta.dati.modoSemplice = {
 
   function incolla() {
     if (!pieni()) return false;
+    if (daAltroFumetto()) { incollaDaAltroFumetto(); return true; }
+    incollaQui(false);
+    return true;
+  }
+
+  async function incollaDaAltroFumetto() {
+    const a = appunti;
+    // Se una copia è in corso di scrittura, si aspetta un attimo che finisca.
+    let perse = 0;
+    try { perse = await preparaArrivo(); } catch (e) { perse = 0; }
+    if (appunti !== a) return;
+    incollaQui(true);
+    V.interfaccia.avviso(t(perse ? 'appunti.incollatoDaFotoPerse' : 'appunti.incollatoDa', { titolo: a.titolo || t('progetti.senzaTitolo'), n: perse }));
+  }
+
+  // Se ciò che arriva da un altro fumetto non sta nella pagina, si rimpicciolisce (le vignette con le foto;
+  // i balloon e gli altri elementi tengono la loro misura e si avvicinano in proporzione).
+  function adattaAllaPagina(vignette, elementi, P) {
+    const riquadri = vignette.map((v) => ({ x1: v.x, y1: v.y, x2: v.x + v.l, y2: v.y + v.a }))
+      .concat(vignette.length ? [] : elementi.map((el) => V.elementi.riquadro(el)));
+    if (!riquadri.length) return;
+    const x1 = Math.min(...riquadri.map((r) => r.x1)), y1 = Math.min(...riquadri.map((r) => r.y1));
+    const x2 = Math.max(...riquadri.map((r) => r.x2)), y2 = Math.max(...riquadri.map((r) => r.y2));
+    const k = Math.min(1, P.l / (x2 - x1), P.a / (y2 - y1));
+    if (k < 1) {
+      vignette.forEach((v) => {
+        v.x = x1 + (v.x - x1) * k; v.y = y1 + (v.y - y1) * k; v.l = V.arrotonda(v.l * k); v.a = V.arrotonda(v.a * k);
+        if (v.scarti) Object.values(v.scarti).forEach((q) => { q[0] = V.arrotonda(q[0] * k, 3); q[1] = V.arrotonda(q[1] * k, 3); });
+        if (v.immagine) ['larghezza', 'dx', 'dy'].forEach((c) => { if (typeof v.immagine[c] === 'number') v.immagine[c] = V.arrotonda(v.immagine[c] * k, 3); });
+      });
+      elementi.forEach((el) => {
+        const r = V.elementi.riquadro(el);
+        const cx = (r.x1 + r.x2) / 2, cy = (r.y1 + r.y2) / 2;
+        V.elementi.sposta(el, (x1 + (cx - x1) * k) - cx, (y1 + (cy - y1) * k) - cy);
+      });
+    }
+    // Poi tutto dentro il foglio.
+    const l = (x2 - x1) * k, a = (y2 - y1) * k;
+    const dx = V.limita(x1, 0, Math.max(0, P.l - l)) - x1, dy = V.limita(y1, 0, Math.max(0, P.a - a)) - y1;
+    vignette.forEach((v) => { v.x = V.arrotonda(v.x + dx); v.y = V.arrotonda(v.y + dy); });
+    if (dx || dy) elementi.forEach((el) => V.elementi.sposta(el, dx, dy));
+  }
+
+  function incollaQui(altroFumetto) {
     const corrente = V.paginaAttiva();
     // Sulla pagina dove c'è ancora l'originale (o dove si è già incollato) si sposta un po', per vederlo.
     const presente = appunti.origine.ids.some((id) => corrente.vignette.some((v) => v.id === id) || V.trovaElemento(corrente, id));
@@ -9995,6 +10280,12 @@ Vignetta.dati.modoSemplice = {
       // Gli elementi prendono id nuovi tutti insieme, così i balloon collegati restano collegati tra loro.
       const elementi = JSON.parse(JSON.stringify(appunti.elementi));
       V.elementi.nuoviId({ id: 'appunti', tipo: 'gruppo', figli: elementi });
+      if (altroFumetto) {
+        adattaAllaPagina(vignette, elementi, P);
+        // I personaggi dei balloon arrivano con loro, se il fumetto non li ha già.
+        p.personaggi = p.personaggi || [];
+        (appunti.personaggi || []).forEach((pers) => { if (!p.personaggi.some((x) => x.id === pers.id)) p.personaggi.push(JSON.parse(JSON.stringify(pers))); });
+      }
       // Lo spostamento: le vignette restano dentro il foglio, e tutto si sposta insieme.
       let dx = SCARTO * passi, dy = SCARTO * passi;
       if (vignette.length) {
@@ -10059,7 +10350,9 @@ Vignetta.dati.modoSemplice = {
   function init() {
     V.ascolta('appunti', () => document.querySelectorAll('.gruppo-appunti').forEach(aggiornaGruppo));
     document.addEventListener('keydown', suTasto);
-    V.ascolta('aperto', () => { appunti = null; V.annuncia('appunti'); });
+    // Copiato in un'altra scheda: gli appunti si aggiornano anche qui.
+    window.addEventListener('storage', (e) => { if (e.key === SEGNALE) leggiCondivisi(); });
+    leggiCondivisi();
   }
 
   V.appunti = { init, copia, taglia, incolla, pieni, gruppo };
@@ -10181,7 +10474,7 @@ Vignetta.dati.modoSemplice = {
     s.setAttribute('viewBox', `0 0 ${d.l} ${d.a}`);
     s.setAttribute('aria-hidden', 'true');
     s.classList.add('anteprima-modello');
-    const vignette = V.modello.generaVignette(idModello, impostazioni, V.stato.paginaCorrente);
+    const vignette = V.modello.generaVignette(idModello, impostazioni, V.modello.posto(V.stato.progetto.pagine, V.stato.paginaCorrente));
     // Prima le vignette normali, poi le incastonate con il loro stacco bianco.
     V.geometria.normali(vignette).concat(vignette.filter((v) => v.incastonata)).forEach((v) => {
       const r = document.createElementNS(NS, 'path');
@@ -10225,7 +10518,7 @@ Vignetta.dati.modoSemplice = {
     V.storia.esegui(t('azioni.modello'), (p) => {
       const pagina = p.pagine[V.stato.paginaCorrente];
       pagina.modello = idModello;
-      pagina.vignette = V.modello.generaVignette(idModello, p.pagina, V.stato.paginaCorrente);
+      pagina.vignette = V.modello.generaVignette(idModello, p.pagina, V.modello.posto(p.pagine, V.stato.paginaCorrente));
       V.geometria.ordinaLettura(pagina.vignette, p.pagina.lettura);
     });
     if (schermoStretto.matches) chiudiCassetti();
@@ -10618,7 +10911,7 @@ Vignetta.dati.modoSemplice = {
     V.storia.esegui(t('azioni.aggiungiVignetta'), (p) => {
       const pagina = p.pagine[V.stato.paginaCorrente];
       const stile = V.dati.stili.find((s) => s.id === p.stile);
-      nuova = V.modello.nuovaLibera(p.pagina, stile, pagina.vignette.filter((v) => v.incastonata).length, V.stato.paginaCorrente);
+      nuova = V.modello.nuovaLibera(p.pagina, stile, pagina.vignette.filter((v) => v.incastonata).length, V.modello.posto(p.pagine, V.stato.paginaCorrente));
       pagina.vignette.push(nuova);
       V.geometria.inCima(pagina.vignette, nuova);
       V.geometria.ordinaLettura(pagina.vignette, p.pagina.lettura);
@@ -12929,9 +13222,14 @@ Vignetta.dati.modoSemplice = {
 
   function aggiungiPaginaPianificata() {
     let nuova = null;
-    V.storia.esegui(t('azioni.paginaPianificata'), (pr) => { nuova = S().nuovaPaginaPianificata(); pr.pagine.push(nuova); });
+    V.storia.esegui(t('azioni.paginaPianificata'), (pr) => {
+      nuova = S().nuovaPaginaPianificata();
+      // In fondo alla storia: prima della quarta di copertina, se è l'ultima pagina.
+      const ultima = pr.pagine[pr.pagine.length - 1];
+      pr.pagine.splice(ultima && ultima.copertina === 'retro' ? pr.pagine.length - 1 : pr.pagine.length, 0, nuova);
+    });
     if (!nuova) return;
-    V.pagine.vaiA(P().pagine.length - 1);
+    V.pagine.vaiA(P().pagine.findIndex((p) => p.id === nuova.id));
     fuocoDopo = 'descr:' + nuova.piano.scene[0].id;
     programma();
   }
@@ -12966,7 +13264,7 @@ Vignetta.dati.modoSemplice = {
     const c = S().conteggi(struttura);
     const corrente = i === V.stato.paginaCorrente;
     const testa = h('div', { class: 'cop-pagina-testa' },
-      h('button', { type: 'button', class: 'cop-pagina-titolo', onclick: () => V.pagine.vaiA(i) }, t('copione.pagina', { n: i + 1 })),
+      h('button', { type: 'button', class: 'cop-pagina-titolo', onclick: () => V.pagine.vaiA(i) }, V.pagine.nome(i)),
       h('span', { class: 'cop-conteggi', 'data-conta-pagina': String(i) }, testoConteggi(c)));
     const vignette = struttura.vignette.map((v) => sezioneVignetta(v, i));
     const fuori = struttura.fuori.length
@@ -12997,7 +13295,7 @@ Vignetta.dati.modoSemplice = {
     const corrente = i === V.stato.paginaCorrente;
     const n = pg.piano.scene.length;
     const testa = h('div', { class: 'cop-pagina-testa' },
-      h('button', { type: 'button', class: 'cop-pagina-titolo', onclick: () => V.pagine.vaiA(i) }, t('copione.pagina', { n: i + 1 })),
+      h('button', { type: 'button', class: 'cop-pagina-titolo', onclick: () => V.pagine.vaiA(i) }, V.pagine.nome(i)),
       h('span', { class: 'cop-da-generare' }, t('copione.daGenerare')),
       h('span', { class: 'cop-conteggi', 'data-conta-pagina': String(i) }, testoConteggi(conteggiPiano(pg))));
     const scene = pg.piano.scene.map((sc, k) => sezioneScena(sc, k, i));
@@ -13996,15 +14294,23 @@ Vignetta.dati.modoSemplice = {
     });
   }
 
+  // Quante pagine ha la storia: copertina e quarta non hanno numero e restano fuori dall'intervallo.
+  const pagineNumerate = () => Math.max(1, V.pagine.pagineDellaStoria());
+  const ciSonoCopertine = () => V.stato.progetto.pagine.some((p) => p.copertina);
+
   // Pagine da esportare (le pagine ancora da generare dal copione restano fuori).
+  // L'intervallo usa i numeri delle pagine della storia, come la fascia in basso.
   function indiciScelti() {
     const pagine = V.stato.progetto.pagine;
     let indici;
     if (scelte.pagine === 'corrente') indici = [V.stato.paginaCorrente];
     else if (scelte.pagine === 'intervallo') {
-      const da = V.limita(Math.min(scelte.da, scelte.a), 1, pagine.length), a = V.limita(Math.max(scelte.da, scelte.a), 1, pagine.length);
-      indici = [];
-      for (let i = da - 1; i < a; i++) indici.push(i);
+      const quante = pagineNumerate();
+      const da = V.limita(Math.min(scelte.da, scelte.a), 1, quante), a = V.limita(Math.max(scelte.da, scelte.a), 1, quante);
+      indici = pagine.map((_, i) => i).filter((i) => {
+        const n = V.modello.posto(pagine, i).numero + 1;
+        return !pagine[i].copertina && n >= da && n <= a;
+      });
     } else indici = pagine.map((_, i) => i);
     const daGenerare = indici.filter((i) => pagine[i].piano);
     return { indici: indici.filter((i) => !pagine[i].piano), daGenerare };
@@ -14039,7 +14345,7 @@ Vignetta.dati.modoSemplice = {
       const perPixel = scelte.formato === 'immagini' ? tipo.bytePerPixel : TIPI.jpg.bytePerPixel;
       righe.push(t('esporta.stima', { dim: formattaByte(px.l * px.a * perPixel * indici.length) }));
     }
-    if (daGenerare.length) righe.push(t('esporta.saltate', { pagine: daGenerare.map((i) => i + 1).join(', ') }));
+    if (daGenerare.length) righe.push(t('esporta.saltate', { pagine: daGenerare.map((i) => V.pagine.numeroBreve(i)).join(', ') }));
     return { righe, problema };
   }
 
@@ -14063,8 +14369,9 @@ Vignetta.dati.modoSemplice = {
     q('#esp-larghezza').value = String(scelte.larghezza);
     q('#esp-abbondanza').checked = scelte.abbondanza;
     q('#esp-nota-abbondanza').textContent = t('esporta.aiutoAbbondanza', { mm: V.formattaMm(V.stato.progetto.pagina.abbondanza || 0) });
-    const quante = V.stato.progetto.pagine.length;
+    const quante = pagineNumerate();
     q('#esp-da').max = q('#esp-a').max = String(quante);
+    q('#esp-nota-copertine').hidden = !ciSonoCopertine();
     dialogo.querySelectorAll('input[name="esp-pagine"]').forEach((r) => { r.checked = r.value === scelte.pagine; });
     q('#esp-intervallo').hidden = scelte.pagine !== 'intervallo';
     const { righe, problema } = riepilogo();
@@ -14099,7 +14406,8 @@ Vignetta.dati.modoSemplice = {
             t('esporta.pagine_' + v))),
           h('div', { class: 'esp-intervallo', id: 'esp-intervallo' },
             h('label', {}, t('esporta.da'), ' ', h('input', { type: 'number', id: 'esp-da', min: '1', value: '1', oninput: (e) => { scelte.da = Number(e.target.value) || 1; aggiornaDialogo(); } })),
-            h('label', {}, t('esporta.a'), ' ', h('input', { type: 'number', id: 'esp-a', min: '1', value: '1', oninput: (e) => { scelte.a = Number(e.target.value) || 1; aggiornaDialogo(); } })))),
+            h('label', {}, t('esporta.a'), ' ', h('input', { type: 'number', id: 'esp-a', min: '1', value: '1', oninput: (e) => { scelte.a = Number(e.target.value) || 1; aggiornaDialogo(); } })),
+            h('p', { class: 'nota', id: 'esp-nota-copertine' }, t('esporta.notaCopertine')))),
         h('label', { class: 'campo', id: 'esp-campo-dpi' },
           h('span', { class: 'campo-nome' }, t('esporta.risoluzione')),
           h('select', { id: 'esp-dpi', onchange: (e) => { scelte.dpi = Number(e.target.value); aggiornaDialogo(); } },
@@ -14164,7 +14472,7 @@ Vignetta.dati.modoSemplice = {
       scelteCompleta = null;
     }
     modoSemplice(semplice);
-    const quante = V.stato.progetto.pagine.length;
+    const quante = pagineNumerate();
     scelte.da = 1;
     scelte.a = quante;
     dialogo.querySelector('#esp-da').value = '1';
@@ -15809,6 +16117,168 @@ Vignetta.dati.modoSemplice = {
 
 </script>
 <script>
+// moduli/schede.js
+/* schede.js: un fumetto si modifica in una scheda sola (dalla 2.2).
+   Con lo stesso fumetto aperto in due schede, ogni scheda salvava sopra l'altra: si perdevano modifiche
+   e anche foto (prova del 2026-12-09). Ora la scheda che lavora a un fumetto lo «tiene» con un blocco del
+   browser (Web Locks), che si libera da solo quando la scheda si chiude.
+   - Aprendo un fumetto tenuto da un'altra scheda si chiede: «Lavora qui» oppure «Apri un altro fumetto».
+   - «Lavora qui» chiede all'altra scheda di cedere (BroadcastChannel): quella salva, si ferma e lo dice,
+     con «Riprendi qui». Solo dopo questa scheda rilegge il fumetto, già salvato.
+   - Se l'altra scheda non risponde (per esempio è bloccata), dopo qualche secondo il fumetto si prende lo
+     stesso: quella scheda, quando si sveglia, si ferma senza salvare.
+   Nei browser senza Web Locks o BroadcastChannel tutto funziona come prima, senza protezione. */
+(function (V) {
+  'use strict';
+
+  const t = (...a) => V.t(...a);
+  const PREFISSO = 'vignetta-fumetto:';
+  const ATTESA_CESSIONE = 4000; // ms prima di prendere il fumetto a una scheda che non risponde
+
+  const supportato = !!(typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function' && window.BroadcastChannel);
+  const tenuti = new Map(); // id fumetto → { rilascia }
+  let canale = null;
+  let quandoCedere = null;  // funzione di progetti.js: salva e ferma il fumetto aperto
+  let quandoPerso = null;   // funzione di progetti.js: il fumetto è stato preso senza cessione
+
+  function init(opzioni) {
+    quandoCedere = opzioni.cedi;
+    quandoPerso = opzioni.perso;
+    if (!supportato) return;
+    canale = new BroadcastChannel('vignetta-schede');
+    canale.addEventListener('message', async (e) => {
+      const m = e.data || {};
+      if (m.tipo !== 'cedi' || !tenuti.has(m.id)) return;
+      await quandoCedere(m.id);
+      rilascia(m.id);
+    });
+  }
+
+  // Prende il fumetto per questa scheda. «aspetta»: attende che l'altra scheda lo lasci (fino a un tempo
+  // massimo, poi lo prende lo stesso); altrimenti risponde subito false se è tenuto da un'altra scheda.
+  function prendi(id, aspetta) {
+    if (!supportato || !id) return Promise.resolve(true);
+    if (tenuti.has(id)) return Promise.resolve(true);
+    return new Promise((ok) => {
+      let fatto = false;
+      const ottenuto = () => new Promise((rilasciato) => {
+        fatto = true;
+        tenuti.set(id, { rilascia: rilasciato });
+        ok(true);
+      });
+      const opzioni = aspetta ? {} : { ifAvailable: true };
+      let timer = null;
+      if (aspetta) {
+        timer = setTimeout(() => {
+          if (fatto) return;
+          // L'altra scheda non risponde: si prende il fumetto lo stesso.
+          navigator.locks.request(PREFISSO + id, { steal: true }, ottenuto).catch(() => {});
+        }, ATTESA_CESSIONE);
+      }
+      navigator.locks.request(PREFISSO + id, opzioni, (blocco) => {
+        if (fatto) return null; // lo ha già preso la richiesta forzata
+        clearTimeout(timer);
+        if (!blocco) { ok(false); return null; }
+        return ottenuto();
+      }).catch((e) => {
+        // Un'altra scheda ha preso il fumetto con la forza: questa si ferma senza salvare.
+        if (e && e.name === 'AbortError' && tenuti.has(id)) {
+          tenuti.delete(id);
+          if (quandoPerso) quandoPerso(id);
+        }
+        if (!fatto) ok(false);
+      });
+    });
+  }
+
+  function rilascia(id) {
+    const voce = tenuti.get(id);
+    if (!voce) return;
+    tenuti.delete(id);
+    voce.rilascia();
+  }
+
+  // Lascia tutti i fumetti tranne quello indicato.
+  function tieniSolo(id) {
+    [...tenuti.keys()].forEach((k) => { if (k !== id) rilascia(k); });
+  }
+
+  // Chiede alle altre schede di lasciare il fumetto e aspetta di averlo.
+  async function chiediCessione(id) {
+    if (!supportato) return true;
+    canale.postMessage({ tipo: 'cedi', id });
+    return prendi(id, true);
+  }
+
+  // I fumetti aperti nelle altre schede.
+  async function occupati() {
+    if (!supportato) return new Set();
+    try {
+      const stato = await navigator.locks.query();
+      return new Set((stato.held || []).map((b) => b.name).filter((n) => n && n.startsWith(PREFISSO))
+        .map((n) => n.slice(PREFISSO.length)).filter((id) => !tenuti.has(id)));
+    } catch (e) {
+      return new Set();
+    }
+  }
+
+  async function occupato(id) {
+    return (await occupati()).has(id);
+  }
+
+  // --- Domanda: il fumetto è aperto in un'altra scheda ---
+  // Restituisce 'qui' («Lavora qui») oppure 'altro' («Apri un altro fumetto», o finestra chiusa).
+  function chiedi(titolo) {
+    const { h } = V.ui;
+    return new Promise((ok) => {
+      const fine = (scelta) => { d.close(); d.remove(); ok(scelta); };
+      const d = h('dialog', { class: 'dialogo-schede', 'aria-labelledby': 'schede-titolo' },
+        h('div', { class: 'dialogo' },
+          h('h2', { class: 'pannello-titolo', id: 'schede-titolo' }, t('schede.apertoAltrove', { titolo: titolo || t('progetti.senzaTitolo') })),
+          h('p', {}, t('schede.spiegazione')),
+          h('div', { class: 'fila-pulsanti fila-schede' },
+            h('button', { type: 'button', class: 'btn', id: 'schede-altro', onclick: () => fine('altro') }, t('schede.apriAltro')),
+            h('button', { type: 'button', class: 'btn btn-principale', id: 'schede-qui', onclick: () => fine('qui') }, t('schede.lavoraQui')))));
+      d.addEventListener('cancel', (e) => { e.preventDefault(); fine('altro'); });
+      document.body.append(d);
+      d.showModal();
+      d.querySelector('#schede-altro').focus();
+    });
+  }
+
+  // --- La scheda ferma: il fumetto ora si modifica altrove ---
+  function mostraFermo(riprendi, altro) {
+    togliFermo();
+    const { h } = V.ui;
+    const velo = h('div', { class: 'velo-schede', id: 'velo-schede', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'velo-schede-titolo' },
+      h('div', { class: 'dialogo velo-schede-riquadro' },
+        h('h2', { class: 'pannello-titolo', id: 'velo-schede-titolo' }, t('schede.fermoTitolo')),
+        h('p', {}, t('schede.fermo')),
+        h('div', { class: 'fila-pulsanti fila-schede' },
+          h('button', { type: 'button', class: 'btn', id: 'velo-schede-altro', onclick: altro }, t('schede.apriAltro')),
+          h('button', { type: 'button', class: 'btn btn-principale', id: 'velo-schede-riprendi', onclick: riprendi }, t('schede.riprendi')))));
+    document.body.append(velo);
+    document.querySelectorAll('dialog[open]').forEach((x) => x.close());
+    // Dietro il messaggio non si raggiunge niente, nemmeno con il tasto Tab.
+    ['app', 'schermata-iniziale'].forEach((id) => { const n = document.getElementById(id); if (n) n.inert = true; });
+    velo.querySelector('#velo-schede-riprendi').focus();
+  }
+
+  function togliFermo() {
+    const velo = document.getElementById('velo-schede');
+    if (!velo) return;
+    velo.remove();
+    const iniziale = document.getElementById('schermata-iniziale');
+    if (iniziale) iniziale.inert = false;
+    const app = document.getElementById('app');
+    if (app && !document.body.classList.contains('con-schermata-iniziale')) app.inert = false;
+  }
+
+  V.schede = { supportato, init, prendi, rilascia, tieniSolo, chiediCessione, occupati, occupato, chiedi, mostraFermo, togliFermo };
+})(window.Vignetta);
+
+</script>
+<script>
 // moduli/progetti.js
 /* progetti.js: i fumetti salvati e il progetto aperto.
    - Salvataggio automatico nel browser poco dopo ogni modifica (e quando si lascia la pagina).
@@ -15841,6 +16311,9 @@ Vignetta.dati.modoSemplice = {
     timer: null,
     inCorso: null,
     ancora: false,
+    fermo: false,             // il fumetto ora si modifica in un'altra scheda: qui non si salva (vedi schede.js)
+    provvisorio: false,       // fumetto vuoto in attesa di una scelta: si salva solo dopo la prima modifica
+    occupatoAllAvvio: null,   // { id, titolo } dell'ultimo fumetto, se all'avvio era aperto in un'altra scheda
   };
 
   // --- Progetto aperto ---
@@ -15864,24 +16337,30 @@ Vignetta.dati.modoSemplice = {
     const progetto = V.modello.nuovoProgetto(formato);
     if (opzioni && opzioni.modello) progetto.pagine[0] = V.modello.nuovaPagina(progetto.pagina, opzioni.modello, 0);
     progetto.titolo = t('progetti.senzaTitolo');
-    if ((V.dati.formatiFumetto.find((f) => f.id === progetto.formato) || {}).titolo) aggiungiTitoloCopertina(progetto);
+    if ((V.dati.formatiFumetto.find((f) => f.id === progetto.formato) || {}).titolo) V.pagine.titoloDiCopertina(progetto, progetto.pagine[0]);
     V.stili.applicaA(progetto, stile || V.dati.stilePerFormato[progetto.formato] || V.dati.stilePredefinito);
     V.archivio.svuota();
     Object.assign(stato, {
       id: progetto.id, creato: new Date().toISOString(), file: null, nonSalvatoDa: null, ultimaModifica: null, copia: null,
-      salvateImmagini: new Set(), ultimoJson: null, ultimaVersione: Date.now(), anteprima: null,
+      salvateImmagini: new Set(), ultimoJson: null, ultimaVersione: Date.now(), anteprima: null, fermo: false, provvisorio: false,
     });
+    V.schede.prendi(progetto.id);
+    V.schede.tieniSolo(progetto.id);
     impostaProgetto(progetto, iniziale);
   }
 
+  // Apre un fumetto salvato nel browser. Restituisce false anche se è aperto in un'altra scheda.
   async function carica(id, iniziale) {
+    if (!(await V.schede.prendi(id))) return false;
+    const lascia = () => { if (id !== stato.id) V.schede.rilascia(id); };
     const rec = await V.deposito.leggiProgetto(id);
-    if (!rec) return false;
+    if (!rec) { lascia(); return false; }
     let progetto;
     try {
       progetto = V.formatoFile.migra(JSON.parse(rec.json));
     } catch (e) {
       if (!iniziale) V.interfaccia.avviso(messaggioErrore(e));
+      lascia();
       return false;
     }
     V.archivio.svuota();
@@ -15899,8 +16378,9 @@ Vignetta.dati.modoSemplice = {
       id, creato: rec.creato, file: rec.file || null, nonSalvatoDa: rec.nonSalvatoDa || null,
       ultimaModifica: rec.ultimaModifica || rec.modificato || null, copia: rec.copia || null,
       salvateImmagini: new Set(immagini.map((r) => r.id)), ultimoJson: rec.json, ultimaVersione: Date.now(),
-      anteprima: rec.anteprima || null,
+      anteprima: rec.anteprima || null, fermo: false, provvisorio: false,
     });
+    V.schede.tieniSolo(id);
     impostaProgetto(progetto, iniziale);
     V.annuncia('aperto', { progetto, iniziale: !!iniziale });
     V.deposito.impostaImpostazione('ultimoProgetto', id).catch(() => {});
@@ -15920,6 +16400,15 @@ Vignetta.dati.modoSemplice = {
           if (stato.nonSalvatoDa) setTimeout(() => V.statoLavoro.promemoria('riapertura'), 1800);
           return;
         }
+        // L'ultimo fumetto è aperto in un'altra scheda: qui si parte da «I miei fumetti» (schermata-iniziale.js),
+        // con un fumetto vuoto che non si salva finché non lo si usa.
+        if (ultimo && (await V.schede.occupato(ultimo))) {
+          const rec = await V.deposito.leggiProgetto(ultimo);
+          nuovoInMemoria(true);
+          stato.provvisorio = true;
+          stato.occupatoAllAvvio = { id: ultimo, titolo: (rec && rec.titolo) || '' };
+          return;
+        }
         const elenco = await V.deposito.elencoProgetti();
         for (const p of elenco) if (await carica(p.id, true)) return;
       } catch (e) { /* si riparte da un progetto nuovo */ }
@@ -15929,6 +16418,7 @@ Vignetta.dati.modoSemplice = {
 
   // Dopo che l'interfaccia è pronta: salvataggio automatico e salvataggio quando si esce.
   function collega() {
+    V.schede.init({ cedi, perso });
     V.ascolta('cambiato', programma);
     // Se il browser non salva da solo, ogni modifica è a rischio finché non si salva su file.
     V.ascolta('cambiato', () => { if (!stato.disponibile && V.storia.prossimoAnnulla() !== null) stato.modificatoSoloInMemoria = true; });
@@ -15947,6 +16437,7 @@ Vignetta.dati.modoSemplice = {
   // Quando chiudere la pagina farebbe perdere lavoro (o, se l'utente lo chiede, quando il fumetto
   // non è salvato su file), restituisce il motivo; altrimenti null.
   function motivoAvviso() {
+    if (stato.fermo) return null; // il lavoro è nell'altra scheda
     if (!stato.disponibile) return stato.modificatoSoloInMemoria ? 'nessun-salvataggio' : null;
     if (stato.ultimoErrore) return 'salvataggio-fallito';
     if (JSON.stringify(V.stato.progetto) !== stato.ultimoJson) return 'in-salvataggio';
@@ -15962,7 +16453,11 @@ Vignetta.dati.modoSemplice = {
   // Salva subito nel browser il progetto aperto, se è cambiato. Un salvataggio alla volta.
   async function salvaOra() {
     clearTimeout(stato.timer);
-    if (!stato.disponibile) return;
+    if (!stato.disponibile || stato.fermo) return;
+    if (stato.provvisorio) {
+      if (V.storia.prossimoAnnulla() === null) return;
+      stato.provvisorio = false;
+    }
     if (stato.inCorso) { stato.ancora = true; return stato.inCorso; }
     const progetto = V.stato.progetto;
     const json = JSON.stringify(progetto);
@@ -15992,6 +16487,8 @@ Vignetta.dati.modoSemplice = {
           json, anteprima: stato.anteprima, file: stato.file, nonSalvatoDa: stato.nonSalvatoDa,
           ultimaModifica: stato.ultimaModifica, copia: stato.copia,
         });
+        // Il primo salvataggio di un fumetto nuovo: da ora è lui che si riapre all'avvio.
+        if (stato.ultimoJson === null) await V.deposito.impostaImpostazione('ultimoProgetto', stato.id);
         if (stato.ultimoJson && Date.now() - stato.ultimaVersione > OGNI_VERSIONE) {
           await V.deposito.aggiungiVersione(stato.id, json);
           stato.ultimaVersione = Date.now();
@@ -16023,6 +16520,49 @@ Vignetta.dati.modoSemplice = {
     }
   }
 
+  // --- Una scheda per fumetto (schede.js) ---
+
+  // Un'altra scheda vuole lavorare a questo fumetto: si salva tutto, poi qui ci si ferma.
+  async function cedi(id) {
+    if (id !== stato.id || stato.fermo) return;
+    if (V.modificaTesto) V.modificaTesto.chiudi(true);
+    if (stato.inCorso) await stato.inCorso;
+    await salvaOra();
+    stato.fermo = true;
+    clearTimeout(stato.timer);
+    V.schede.mostraFermo(riprendi, altroFumetto);
+  }
+
+  // Un'altra scheda ha preso il fumetto senza aspettare: qui ci si ferma senza salvare.
+  function perso(id) {
+    if (id !== stato.id) return;
+    stato.fermo = true;
+    clearTimeout(stato.timer);
+    V.schede.mostraFermo(riprendi, altroFumetto);
+  }
+
+  // «Riprendi qui»: l'altra scheda salva e si ferma, e qui si rilegge il fumetto com'è adesso.
+  async function riprendi() {
+    const id = stato.id;
+    if (!(await V.schede.chiediCessione(id))) return false;
+    stato.fermo = false;
+    const ok = await carica(id, false);
+    if (!ok) { // nel frattempo è stato eliminato
+      nuovoInMemoria(false);
+      await salvaOra();
+    }
+    V.schede.togliFermo();
+    return true;
+  }
+
+  // «Apri un altro fumetto»: un fumetto vuoto che non si salva finché non lo si usa, e l'elenco dei fumetti.
+  function altroFumetto() {
+    nuovoInMemoria(false);
+    stato.provvisorio = true;
+    V.schede.togliFermo();
+    V.progettiUi.apriFinestra();
+  }
+
   // --- I miei fumetti ---
 
   async function nuovo(formato, stile, opzioni) {
@@ -16031,20 +16571,16 @@ Vignetta.dati.modoSemplice = {
     await salvaOra();
   }
 
-  // Copertina: un titolo grande in alto, da riscrivere con doppio clic.
-  function aggiungiTitoloCopertina(progetto) {
-    const d = V.modello.dimensioni(progetto.pagina);
-    const titolo = V.balloon.nuovoEffetto(d.l / 2, d.a * 0.13);
-    Object.assign(titolo, {
-      ruolo: 'titolo', l: V.arrotonda(d.l * 0.84), a: V.arrotonda(d.a * 0.14), rotazione: 0, fondo: 'nessuno',
-      testo: [{ t: t('formatiFumetto.copertina.titoloDiProva'), b: false, i: false }],
-      colori: { riempimento: '#ffffff', contorno: '#111111', fondo: '#e63946' }, spessore: 1.4,
-    });
-    progetto.pagine[0].elementi.push(titolo);
-  }
-
   async function apri(id) {
+    if (id === stato.id && stato.fermo) return riprendi();
     if (id === stato.id) return true;
+    // Aperto in un'altra scheda: si chiede se lavorarci qui; l'altra scheda salva e si ferma.
+    if (await V.schede.occupato(id)) {
+      const rec = await V.deposito.leggiProgetto(id);
+      if ((await V.schede.chiedi(rec && rec.titolo)) !== 'qui') return false;
+      await salvaOra();
+      if (!(await V.schede.chiediCessione(id))) return false;
+    }
     await salvaOra();
     const ok = await carica(id, false);
     if (!ok) V.interfaccia.avviso(t('progetti.erroreApertura'));
@@ -16068,6 +16604,7 @@ Vignetta.dati.modoSemplice = {
 
   async function rinomina(id, titolo) {
     titolo = titolo.trim() || t('progetti.senzaTitolo');
+    if (id !== stato.id && (await V.schede.occupato(id))) return false; // lo cambierebbe l'altra scheda
     if (id === stato.id) {
       V.storia.esegui(t('azioni.rinomina'), (p) => { p.titolo = titolo; });
       await salvaOra();
@@ -16081,6 +16618,7 @@ Vignetta.dati.modoSemplice = {
   }
 
   async function elimina(id) {
+    if (id !== stato.id && (await V.schede.occupato(id))) return false; // è aperto in un'altra scheda
     await V.deposito.eliminaProgetto(id);
     if (id !== stato.id) return;
     const altri = await V.deposito.elencoProgetti();
@@ -16247,6 +16785,11 @@ Vignetta.dati.modoSemplice = {
     }
     await salvaOra();
     const { progetto, immagini, font } = letto;
+    // Lo stesso fumetto è aperto in un'altra scheda: si chiede, come aprendolo da «I miei fumetti».
+    if (progetto.id !== stato.id && (await V.schede.occupato(progetto.id))) {
+      if ((await V.schede.chiedi(progetto.titolo)) !== 'qui') return false;
+      if (!(await V.schede.chiediCessione(progetto.id))) return false;
+    } else if (!(await V.schede.prendi(progetto.id))) return false;
     const esistente = stato.disponibile ? await V.deposito.leggiProgetto(progetto.id) : null;
     // Lo stesso fumetto c'è già nel browser ed è più recente del file: prima di sostituirlo si chiede.
     if (esistente && letto.salvato && esistente.modificato && esistente.modificato > letto.salvato) {
@@ -16267,8 +16810,10 @@ Vignetta.dati.modoSemplice = {
       id: progetto.id, creato: (esistente && esistente.creato) || ora,
       file: { maniglia: maniglia || null, nome: file.name, salvato: ora },
       nonSalvatoDa: null, ultimaModifica: ora, copia: (esistente && esistente.copia) || null,
-      salvateImmagini: new Set(), ultimoJson: null, ultimaVersione: Date.now(), anteprima: null,
+      salvateImmagini: new Set(), ultimoJson: null, ultimaVersione: Date.now(), anteprima: null, fermo: false, provvisorio: false,
     });
+    V.schede.tieniSolo(progetto.id);
+    V.schede.togliFermo();
     if (progetto.titolo === t('progetti.senzaTitolo')) {
       const dalNome = file.name.replace(/\.(vgn|zip)$/i, '').trim();
       if (dalNome) progetto.titolo = dalNome;
@@ -16328,6 +16873,9 @@ Vignetta.dati.modoSemplice = {
     disponibile: () => stato.disponibile,
     motivoAvviso,
     idAperto: () => stato.id,
+    fermo: () => stato.fermo,
+    // All'avvio l'ultimo fumetto era aperto in un'altra scheda: si legge una volta sola.
+    occupatoAllAvvio: () => { const o = stato.occupatoAllAvvio; stato.occupatoAllAvvio = null; return o; },
     file: () => stato.file,
   };
 })(window.Vignetta);
@@ -16393,8 +16941,12 @@ Vignetta.dati.modoSemplice = {
   }
 
   // --- Finestra "I miei fumetti" ---
-  async function apriFinestra() {
+  // «avviso»: una riga in alto, per esempio quando il fumetto voluto è aperto in un'altra scheda.
+  async function apriFinestra(avviso) {
     await V.progetti.salvaOra();
+    const riga = $('progetti-avviso');
+    riga.textContent = typeof avviso === 'string' ? avviso : '';
+    riga.hidden = typeof avviso !== 'string' || !avviso;
     await disegnaElenco();
     $('dialogo-progetti').showModal();
   }
@@ -16416,6 +16968,7 @@ Vignetta.dati.modoSemplice = {
     const griglia = $('elenco-progetti');
     const elenco = await V.progetti.elenco();
     const aperto = V.progetti.idAperto();
+    const altrove = await V.schede.occupati(); // aperti in altre schede: non si rinominano né si eliminano
     if (!V.progetti.disponibile()) {
       griglia.replaceChildren(h('p', { class: 'aiuto' }, t('progetti.soloMemoriaAiuto')));
     } else {
@@ -16462,7 +17015,7 @@ Vignetta.dati.modoSemplice = {
           type: 'button', class: 'scheda-progetto-apri', 'aria-label': t('progetti.apriTitolo', { titolo: rec.titolo || '' }),
           onclick: async () => { if (await V.progetti.apri(rec.id)) $('dialogo-progetti').close(); },
         }, url ? h('img', { src: url, alt: '' }) : h('span', { class: 'anteprima-vuota' }));
-        return h('article', { class: 'scheda-progetto' + (rec.id === aperto ? ' aperto' : '') },
+        const scheda = h('article', { class: 'scheda-progetto' + (rec.id === aperto ? ' aperto' : '') },
           apri,
           h('div', { class: 'scheda-progetto-testo' },
             titolo,
@@ -16470,6 +17023,11 @@ Vignetta.dati.modoSemplice = {
             rec.id === aperto ? h('span', { class: 'etichetta-aperto' }, t('progetti.apertoOra')) : '',
             rec.file && rec.file.nome ? h('span', { class: 'scheda-progetto-data' }, t('progetti.fileCollegato', { nome: rec.file.nome })) : ''),
           h('div', { class: 'fila-pulsanti' }, rinomina, duplica, elimina));
+        if (altrove.has(rec.id)) {
+          [rinomina, elimina].forEach((b) => { b.disabled = true; b.title = t('progetti.apertoAltroveAiuto'); });
+          scheda.querySelector('.scheda-progetto-testo').append(h('span', { class: 'etichetta-aperto etichetta-altrove' }, t('progetti.apertoAltrove')));
+        }
+        return scheda;
       }));
     }
     await disegnaVersioni();
@@ -16513,6 +17071,7 @@ Vignetta.dati.modoSemplice = {
           btnIcona('cartella', { class: 'btn', onclick: async () => { dialogo.close(); await V.progetti.apriFile(); } }, t('progetti.apriFile')),
           btnIcona('salva', { class: 'btn', onclick: async () => { dialogo.close(); await V.progetti.salvaSuFile(true); } }, t('progetti.salvaConNome')),
           btnIcona('esporta', { class: 'btn', onclick: async () => { dialogo.close(); await V.copie.salvaUnaCopia(); } }, t('copie.salvaUnaCopia'))),
+        h('p', { class: 'avviso-progetti', id: 'progetti-avviso', role: 'status', hidden: true }),
         h('p', { class: 'aiuto' }, t('progetti.aiutoElenco')),
         h('div', { class: 'fila-pulsanti' },
           btnIcona('esporta', { class: 'btn', id: 'btn-scarica-tutti', onclick: () => V.copie.scaricaTutti() }, t('copie.scaricaTutti')),
@@ -17474,7 +18033,9 @@ Vignetta.dati.modoSemplice = {
     const mancanti = V.font.mancantiIn(progetto);
     if (!mancanti.length || avvisatoFont.has(id)) return mancanti;
     avvisatoFont.add(id);
-    const pagine = [...new Set(mancanti.flatMap((m) => m.pagine))].sort((a, b) => a - b);
+    // In ordine: la copertina prima, poi i numeri della storia, la quarta in fondo.
+    const posto = (p) => (/^\d+$/.test(p) ? Number(p) : p === t('pagine.copertinaBreve') ? -1 : Infinity);
+    const pagine = [...new Set(mancanti.flatMap((m) => m.pagine))].sort((a, b) => posto(a) - posto(b));
     const elementi = mancanti.reduce((n, m) => n + m.elementi, 0);
     V.interfaccia.avvisoInCoda(t(mancanti.length === 1 ? 'stato.fontMancante' : 'stato.fontMancanti', {
       n: mancanti.length, elementi, pagine: pagine.join(', '),
@@ -17578,7 +18139,7 @@ Vignetta.dati.modoSemplice = {
   // I margini completi, con i valori che mancano presi da quelli che si vedono adesso.
   function marginiCompleti(modo) {
     const imp = V.stato.progetto.pagina;
-    const ora = V.modello.margini(imp, V.stato.paginaCorrente);
+    const ora = V.modello.margini(imp, V.modello.posto(V.stato.progetto.pagine, V.stato.paginaCorrente).numero); // anche sulla copertina, i margini delle altre pagine
     const M = Object.assign({}, imp.margini || {});
     const base = { alto: ora.alto, basso: ora.basso, sinistra: ora.sx, destra: ora.dx, interno: ora.sx, esterno: ora.dx };
     Object.keys(base).forEach((k) => { if (typeof M[k] !== 'number') M[k] = base[k]; });
@@ -17796,6 +18357,13 @@ Vignetta.dati.modoSemplice = {
         h('button', { type: 'button', class: 'btn btn-allineato', id: 'pg-sfondo-tutte', onclick: sfondoATutte }, t('pagine.sfondoTutte')),
         gruppoSfondoImmagine()),
 
+      h('div', { class: 'gruppo', 'data-comando': 'copertine' },
+        h('p', { class: 'gruppo-titolo' }, t('pagine.copertine')),
+        h('p', { class: 'aiuto', id: 'pg-copertina-qui', hidden: true }, t('pagine.paginaCopertina')),
+        btnIcona('nuovo', { class: 'btn btn-allineato', id: 'pg-copertina', onclick: () => V.pagine.aggiungiCopertina('fronte') }, t('pagine.aggiungiCopertina')),
+        btnIcona('nuovo', { class: 'btn btn-allineato', id: 'pg-quarta', onclick: () => V.pagine.aggiungiCopertina('retro') }, t('pagine.aggiungiQuarta')),
+        h('p', { class: 'aiuto', id: 'pg-copertine-aiuto' })),
+
       V.appunti.gruppo({ soloIncolla: true }),
 
       h('div', { class: 'gruppo' },
@@ -17833,6 +18401,22 @@ Vignetta.dati.modoSemplice = {
       h('p', { class: 'aiuto' }, t('proprieta.suggerimento')));
   }
 
+  // Copertina e quarta: «Aggiungi» se non c'è, «Vai alla…» se c'è già; nel webtoon non ci sono.
+  function aggiornaCopertine(qui) {
+    const possibili = V.pagine.copertinePossibili();
+    [['pg-copertina', 'fronte', 'aggiungiCopertina', 'vaiCopertina'], ['pg-quarta', 'retro', 'aggiungiQuarta', 'vaiQuarta']].forEach(([id, tipo, aggiungi, vai]) => {
+      const b = $(id), c = V.pagine.copertinaDi(tipo) >= 0;
+      b.hidden = !possibili || qui === tipo;
+      const testo = t('pagine.' + (c ? vai : aggiungi));
+      if (b.textContent === testo) return;
+      b.replaceChildren();
+      b.insertAdjacentHTML('afterbegin', V.icona(c ? 'freccia-dx' : 'nuovo'));
+      b.append(V.ui.h('span', {}, testo));
+    });
+    $('pg-copertina-qui').hidden = !qui;
+    $('pg-copertine-aiuto').textContent = t(possibili ? 'pagine.aiutoCopertine' : 'pagine.aiutoCopertineWebtoon');
+  }
+
   function imposta(id, valore) {
     const input = $(id);
     if (input && document.activeElement !== input) input.value = valore;
@@ -17844,7 +18428,10 @@ Vignetta.dati.modoSemplice = {
     const f = V.dati.formatiPagina[imp.formato];
     const d = V.modello.dimensioni(imp);
     const n = V.stato.progetto.pagine.length;
-    $('pg-titolo').textContent = t('pagine.paginaDi', { n: V.stato.paginaCorrente + 1, totale: n });
+    const qui = V.paginaAttiva().copertina;
+    $('pg-titolo').textContent = qui ? V.pagine.nome(V.stato.paginaCorrente)
+      : t('pagine.paginaDi', { n: V.modello.posto(V.stato.progetto.pagine, V.stato.paginaCorrente).numero + 1, totale: V.pagine.pagineDellaStoria() });
+    aggiornaCopertine(qui);
     $('pg-elimina').disabled = n <= 1;
     $('pg-prima').disabled = V.stato.paginaCorrente === 0;
     $('pg-dopo').disabled = V.stato.paginaCorrente === n - 1;
@@ -17918,10 +18505,10 @@ Vignetta.dati.modoSemplice = {
       const voce = cache.get(p.id);
       const b = h('button', {
         type: 'button', class: 'miniatura-pagina', 'data-pagina': p.id, 'data-indice': String(i),
-        'aria-label': t('pagine.vaiA', { n: i + 1 }), 'aria-current': i === V.stato.paginaCorrente ? 'page' : false,
+        'aria-label': V.pagine.nome(i), 'aria-current': i === V.stato.paginaCorrente ? 'page' : false,
       },
       h('span', { class: 'miniatura-pagina-foglio' }, h('img', { alt: '', src: voce ? voce.url : undefined, draggable: 'false' })),
-      h('span', { class: 'miniatura-pagina-numero' }, String(i + 1)));
+      h('span', { class: 'miniatura-pagina-numero' }, V.pagine.numeroBreve(i)));
       collegaTrascinamento(b, i);
       // Sulla pagina aperta, se non è l'unica, la × per eliminarla (con conferma) e il tasto Canc.
       const corrente = i === V.stato.paginaCorrente && pagine.length > 1;
@@ -17945,7 +18532,7 @@ Vignetta.dati.modoSemplice = {
   function pulsanteElimina(i) {
     const { btnIcona } = V.ui;
     const b = btnIcona('chiudi', {
-      class: 'btn miniatura-elimina', 'aria-label': t('pagine.eliminaN', { n: i + 1 }), title: t('pagine.eliminaN', { n: i + 1 }),
+      class: 'btn miniatura-elimina', 'aria-label': t('pagine.eliminaN', { nome: V.pagine.nomeMinuscolo(i) }), title: t('pagine.eliminaN', { nome: V.pagine.nomeMinuscolo(i) }),
     });
     b.addEventListener('click', () => chiediElimina(b, i));
     b.addEventListener('keydown', (e) => {
@@ -17962,20 +18549,21 @@ Vignetta.dati.modoSemplice = {
     if (!b.classList.contains('conferma')) {
       b.classList.add('conferma');
       b.append(V.ui.h('span', { class: 'miniatura-elimina-testo' }, t('pagine.eliminaConferma')));
-      b.setAttribute('aria-label', t('pagine.eliminaConfermaAiuto', { n: i + 1 }));
+      b.setAttribute('aria-label', t('pagine.eliminaConfermaAiuto', { nome: V.pagine.nomeMinuscolo(i) }));
       if (daTastiera) b.focus(); // con la tastiera il secondo Canc arriva alla ×
       clearTimeout(b.timer);
       b.timer = setTimeout(() => {
         b.classList.remove('conferma');
         const s = b.querySelector('.miniatura-elimina-testo');
         if (s) s.remove();
-        b.setAttribute('aria-label', t('pagine.eliminaN', { n: i + 1 }));
+        b.setAttribute('aria-label', t('pagine.eliminaN', { nome: V.pagine.nomeMinuscolo(i) }));
       }, 4000);
       return;
     }
     clearTimeout(b.timer);
+    const nome = V.pagine.nome(i); // prima di eliminarla: dopo i numeri cambiano
     V.pagine.elimina();
-    V.interfaccia.avviso(t('pagine.eliminata', { n: i + 1 }), {
+    V.interfaccia.avviso(t('pagine.eliminata', { nome }), {
       etichetta: t('comandi.annulla'), azione: () => $('btn-annulla').click(),
       durata: 2500, // breve, come i messaggi senza pulsante: il messaggio è corto, e Annulla resta comunque in alto nella barra
     });
@@ -18444,7 +19032,10 @@ Vignetta.dati.modoSemplice = {
     marchio.setAttribute('title', t('iniziale.apri'));
     marchio.addEventListener('click', apri);
     marchio.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); apri(); } });
-    apri();
+    // L'ultimo fumetto è aperto in un'altra scheda: si parte da «I miei fumetti», per sceglierne un altro.
+    const occupato = V.progetti.occupatoAllAvvio();
+    if (occupato) V.progettiUi.apriFinestra(t('schede.allAvvio', { titolo: occupato.titolo || t('progetti.senzaTitolo') }));
+    else apri();
   }
 
   V.schermataIniziale = { init, apri, chiudi };
